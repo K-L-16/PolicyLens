@@ -1,19 +1,14 @@
-
 import cohere
 import httpx
-
 from langchain_core.documents import Document
 
 from app.core.config import settings
 
 
 class CohereReranker:
-
     def __init__(self):
 
-        self._http_client = httpx.AsyncClient(
-            timeout=30.0
-        )
+        self._http_client = httpx.AsyncClient(timeout=30.0)
 
         self._client = cohere.AsyncClientV2(
             api_key=settings.rag.reranker_api_key,
@@ -35,17 +30,11 @@ class CohereReranker:
         response = await self._client.rerank(
             model=self._model,
             query=query,
-            documents=[
-                document.page_content
-                for document in documents
-            ],
+            documents=[document.page_content for document in documents],
             top_n=min(top_n, len(documents)),
         )
 
-        return [
-            documents[result.index]
-            for result in response.results
-        ]
+        return [documents[result.index] for result in response.results]
 
     async def close(self) -> None:
         await self._http_client.aclose()

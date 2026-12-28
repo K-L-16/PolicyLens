@@ -1,4 +1,5 @@
 from pathlib import Path
+from typing import Literal
 
 from pydantic import Field, PostgresDsn, computed_field
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -86,6 +87,7 @@ class LLMSettings(EnvSettings):
 
 
 class RAGSettings(EnvSettings):
+    pdf_parser: Literal["docling", "pypdf"] = "docling"
     embedding_model: str = "text-embedding-3-small"
     embedding_base_url: str = "https://api.openai.com/v1"
     embedding_api_key: str = Field(min_length=1)

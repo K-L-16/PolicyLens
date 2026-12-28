@@ -1,22 +1,16 @@
-
 import asyncio
 
 from app.core.logging import get_logger
-
 from app.infra.database import (
     AsyncSessionFactory,
     close_database,
 )
-
 from app.modules.product.service import ProductService
-
 from app.rag.factory import (
-    create_vector_store,
     close_vector_store,
+    create_vector_store,
 )
-
 from app.rag.pipeline import RagPipeline
-
 
 logger = get_logger(__name__)
 
@@ -34,27 +28,21 @@ async def main() -> None:
 
         # 3. Load insurance products
         async with AsyncSessionFactory() as session:
-
             service = ProductService(session)
 
             products = await service.list_products()
 
-        logger.info(f"查询到 {len(products)} 个产品")
+        logger.info(f"Found {len(products)} products")
 
         # 4. Build knowledge base
         for product in products:
-
-            logger.info(
-                f"正在构建知识库: {product.name}"
-            )
+            logger.info(f"Indexing: {product.name}")
 
             await pipeline.ingest(product)
 
-            logger.info(
-                f"完成: {product.name}"
-            )
+            logger.info(f"Indexed: {product.name}")
 
-        logger.info("RAG 知识库构建完毕")
+        logger.info("Indexing complete")
 
     finally:
         try:

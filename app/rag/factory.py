@@ -1,5 +1,4 @@
-
-from langchain_milvus import Milvus, BM25BuiltInFunction
+from langchain_milvus import BM25BuiltInFunction, Milvus
 from langchain_openai import OpenAIEmbeddings
 
 from app.core.config import settings
@@ -16,14 +15,10 @@ def create_vector_store() -> Milvus:
 
     return Milvus(
         embedding_function=embeddings,
-        collection_name="insurance_collection",
-        builtin_function=BM25BuiltInFunction(
-            analyzer_params={"type": "chinese"}
-        ),
+        collection_name=settings.rag.milvus_collection,
+        builtin_function=BM25BuiltInFunction(analyzer_params={"type": "english"}),
         vector_field=["dense", "sparse"],
-        connection_args={
-            "uri": settings.rag.url
-        },
+        connection_args={"uri": settings.rag.url},
         auto_id=True,
     )
 

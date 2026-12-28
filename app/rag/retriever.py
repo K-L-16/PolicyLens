@@ -1,4 +1,3 @@
-
 from langchain_milvus import Milvus
 
 from app.infra.database import AsyncSessionFactory
@@ -9,7 +8,6 @@ from .reranker import CohereReranker
 
 
 class ParentChunkRetriever:
-
     def __init__(
         self,
         vector_store: Milvus,
@@ -29,14 +27,12 @@ class ParentChunkRetriever:
             return []
 
         # 1. Hybrid search and RRF fusion
-        candidate_chunks = (
-            await self.vector_store.asimilarity_search(
-                query=query,
-                k=max(20, k),
-                expr=f"product_id == {product_id}",
-                ranker_type="rrf",
-                ranker_params={"k": 60},
-            )
+        candidate_chunks = await self.vector_store.asimilarity_search(
+            query=query,
+            k=max(20, k),
+            expr=f"product_id == {product_id}",
+            ranker_type="rrf",
+            ranker_params={"k": 60},
         )
 
         if not candidate_chunks:
@@ -50,11 +46,13 @@ class ParentChunkRetriever:
         )
 
         # 3. Deduplicate parent IDs while preserving order
-        parent_ids = list(dict.fromkeys(
-            str(child_chunk.metadata["parent_id"])
-            for child_chunk in child_chunks
-            if child_chunk.metadata.get("parent_id")
-        ))
+        parent_ids = list(
+            dict.fromkeys(
+                str(child_chunk.metadata["parent_id"])
+                for child_chunk in child_chunks
+                if child_chunk.metadata.get("parent_id")
+            )
+        )
 
         if not parent_ids:
             return []
@@ -66,10 +64,7 @@ class ParentChunkRetriever:
             parents = await repo.query_by_ids(parent_ids)
 
         # 5. Build parent ID mapping
-        parent_id_dict = {
-            str(parent.id): parent
-            for parent in parents
-        }
+        parent_id_dict = {str(parent.id): parent for parent in parents}
 
         # 6. Preserve reranking order
         parent_chunks = [

@@ -11,13 +11,16 @@ Intent = Literal[
     "fallback",
 ]
 
+
 class RouteResult(BaseModel):
     """意图识别结果"""
-    intent: Intent = Field(description="本轮消息应该进入的工作流")
-    reason: str = Field(description="判断该意图的理由")
+
+    intent: Intent = Field(description="Destination workflow")
+    reason: str = Field(description="Routing rationale")
 
 
 class InsuranceAgentState(MessagesState):
     """保险顾问主graph状态"""
+
     previous_workflow: Intent
     active_workflow: Intent

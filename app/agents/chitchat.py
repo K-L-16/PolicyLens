@@ -1,16 +1,14 @@
-
 from typing import NotRequired
 
 from langchain.chat_models import init_chat_model
 from langchain_core.messages import AIMessage, SystemMessage
-from langgraph.constants import START, END
+from langgraph.constants import END, START
 from langgraph.graph import StateGraph
 from langgraph.graph.state import CompiledStateGraph
 
 from app.agents.schemas import InsuranceAgentState
 from app.core.config import settings
 from app.core.logging import get_logger
-
 
 logger = get_logger(__name__)
 
@@ -22,20 +20,10 @@ class ChitchatState(InsuranceAgentState):
 MAX_COUNT = 3
 
 
-SYSTEM_PROMPT = """
-你是安心保商城的智能客服，负责处理与保险业务无关的普通聊天。
-
-要求：
-1. 回复友好、自然，每次最多两句话。
-2. 不假装有个人经历、情感、实时信息或外部能力。
-3. 不回答医疗、法律、投资、政治等高风险专业建议。
-4. 每次回复都自然引导用户回到保险产品、投保或理赔业务。
-5. 超出能力范围时，如实说明无法提供。
-""".strip()
+SYSTEM_PROMPT = """Reply in English in at most two sentences. Redirect to Canadian insurance. Avoid professional advice.""".strip()
 
 
 class ChitChatWorkflow:
-
     def __init__(self):
 
         self.model = init_chat_model(
@@ -53,32 +41,23 @@ class ChitChatWorkflow:
         state: ChitchatState,
     ):
 
-        previous_workflow = state.get(
-            "previous_workflow"
-        )
+        previous_workflow = state.get("previous_workflow")
 
         # 如果上一轮不是闲聊，重新开始计数
         if previous_workflow != "chitchat":
             chitchat_cnt = 1
         else:
-            chitchat_cnt = (
-                state.get("chitchat_count", 0) + 1
-            )
+            chitchat_cnt = state.get("chitchat_count", 0) + 1
 
-        logger.info(
-            f"当前闲聊次数：{chitchat_cnt}"
-        )
+        logger.info(f"Chat count: {chitchat_cnt}")
 
         # 超过最大闲聊次数，直接返回固定回复
         if chitchat_cnt > MAX_COUNT:
-
             return {
                 "messages": [
                     AIMessage(
                         content=(
-                            "我主要协助处理保险产品、"
-                            "投保和理赔咨询，"
-                            "请告诉我想办理或了解的事项。"
+                            "I can help with Canadian insurance. Which benefit interests you?"
                         )
                     )
                 ],

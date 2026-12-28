@@ -1,8 +1,7 @@
-
 from typing import Literal
 
 from langchain_core.messages import AIMessage, BaseMessage
-from langgraph.constants import START, END
+from langgraph.constants import END, START
 from langgraph.graph import StateGraph
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.types import Command
@@ -21,7 +20,6 @@ def find_previous_ai_message(
     """查找上一轮 AI 的最终回复。"""
 
     for message in reversed(messages[:-1]):
-
         if not isinstance(message, AIMessage):
             continue
 
@@ -41,21 +39,17 @@ def create_route_node(router: IntentRouter):
         state: InsuranceAgentState,
     ) -> Command[Intent | Literal["__end__"]]:
 
-        previous_workflow = state.get(
-            "active_workflow", ""
-        )
+        previous_workflow = state.get("active_workflow", "")
 
         messages = state["messages"]
 
         query = messages[-1].text
 
-        previous_ai_message = find_previous_ai_message(
-            messages
-        )
+        previous_ai_message = find_previous_ai_message(messages)
 
         context = (
-            f"上一轮工作流：{previous_workflow}\n"
-            f"上一轮AI回复：{previous_ai_message}"
+            f"Previous workflow: {previous_workflow}\n"
+            f"Previous answer: {previous_ai_message}"
         )
 
         # 异步调用意图路由器
@@ -63,12 +57,9 @@ def create_route_node(router: IntentRouter):
 
         # 如果是寒暄，直接返回固定回复
         if isinstance(result, str):
-
             return Command(
                 update={
-                    "messages": [
-                        AIMessage(content=result)
-                    ],
+                    "messages": [AIMessage(content=result)],
                     "active_workflow": "chitchat",
                     "previous_workflow": previous_workflow,
                 },
@@ -92,7 +83,9 @@ def claim_node(state: InsuranceAgentState):
 
     return {
         "messages": [
-            AIMessage(content="理赔服务暂未开放。")
+            AIMessage(
+                content="Claim submission is unavailable. Contact your insurer directly."
+            )
         ]
     }
 
@@ -102,7 +95,9 @@ def human_handoff_node(state: InsuranceAgentState):
 
     return {
         "messages": [
-            AIMessage(content="人工客服服务暂未开放。")
+            AIMessage(
+                content="Live transfer is unavailable. Please contact your insurer directly."
+            )
         ]
     }
 
@@ -112,9 +107,7 @@ def fallback_node(state: InsuranceAgentState):
 
     return {
         "messages": [
-            AIMessage(
-                content="暂时无法确定您的需求，请您进一步描述您的问题。"
-            )
+            AIMessage(content="Which policy or benefit would you like to check?")
         ]
     }
 

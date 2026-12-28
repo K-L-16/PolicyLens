@@ -1,9 +1,11 @@
 from uuid import UUID
 
 from sqlalchemy import BigInteger, String, Text
-from sqlalchemy.dialects.postgresql import UUID as PG_UUID, ARRAY
+from sqlalchemy.dialects.postgresql import ARRAY
+from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.orm import Mapped, mapped_column
-from app.common.models import Base,CreateAtMixin
+
+from app.common.models import Base, CreateAtMixin
 
 
 class ParentChunk(Base, CreateAtMixin):
