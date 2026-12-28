@@ -1,0 +1,291 @@
+import { useEffect, useState, useRef } from "react";
+import { createRoot } from "react-dom/client";
+import { api, chat, Message, Thread, Policy } from "./api";
+import { MarkdownMessage } from "./MarkdownMessage";
+import "./styles.css";
+
+const base = "/chat-threads";
+function App() {
+  const [threads, update] = useState<Thread[]>([]),
+    [policies, catalog] = useState<Policy[]>([]);
+  const [id, select] = useState(""),
+    [messages, show] = useState<Message[]>([]),
+    [draft, write] = useState("");
+  const [busy, lock] = useState(false),
+    [error, warn] = useState(""),
+    [selected, pick] = useState<number[]>([]);
+  const [pending, setPending] = useState<AbortController | null>(null);
+  const end = useRef<HTMLDivElement>(null),
+    input = useRef<HTMLTextAreaElement>(null);
+  async function run(task: () => Promise<void>) {
+    if (busy) return;
+    lock(true);
+    warn("");
+    try {
+      await task();
+    } catch (e) {
+      warn(e instanceof Error ? e.message : "Request failed.");
+    } finally {
+      lock(false);
+    }
+  }
+  function load() {
+    run(async () => {
+      await Promise.all([
+        api<Thread[]>(base).then(update),
+        api<Policy[]>("/products").then(catalog),
+      ]);
+    });
+  }
+  useEffect(load, []);
+  useEffect(() => {
+    end.current?.scrollIntoView({ block: "nearest" });
+  }, [messages]);
+  function reset() {
+    select("");
+    show([]);
+    write("");
+    warn("");
+    pick([]);
+  }
+  function open(key: string) {
+    run(async () => {
+      const data = await api<{ messages: Message[] }>(
+        base + "/" + key + "/messages",
+      );
+      select(key);
+      show(data.messages);
+      write("");
+    });
+  }
+  function edit(remove = false) {
+    run(async () => {
+      const path = base + "/" + id;
+      if (remove) {
+        if (!confirm("Delete this conversation and its history?")) return;
+        await api(path, "DELETE");
+        update(threads.filter((t) => t.id !== id));
+        reset();
+      } else {
+        const title = prompt(
+          "Conversation title",
+          threads.find((t) => t.id === id)?.title,
+        )?.trim();
+        if (!title) return;
+        const item = await api<Thread>(path, "PATCH", { title });
+        update(threads.map((t) => (t.id === id ? item : t)));
+      }
+    });
+  }
+  function suggest(q: string) {
+    write(q);
+    input.current?.focus();
+  }
+  function send() {
+    const q = draft.trim();
+    if (!q) return;
+    run(async () => {
+      let key = id;
+      if (!key) {
+        const item = await api<Thread>(base, "POST", { title: q.slice(0, 80) });
+        key = item.id;
+        select(key);
+        update([item, ...threads]);
+      }
+      const start: Message[] = [...messages, { role: "user", content: q }];
+      show(start);
+      write("");
+      const controller = new AbortController();
+      setPending(controller);
+      let answer = "";
+      try {
+        await chat(key, q, controller.signal, (text) => {
+          answer += text;
+          show([...start, { role: "assistant", content: answer }]);
+        });
+      } catch (e) {
+        if (controller.signal.aborted)
+          warn("Stopped. The response may be incomplete.");
+        else {
+          write(q);
+          throw e;
+        }
+      } finally {
+        setPending(null);
+      }
+    });
+  }
+  const chosen = policies.filter((p) => selected.includes(p.id));
+  return (
+    <main>
+      <aside>
+        <b className="logo">
+          <i />
+          PolicyLens
+        </b>
+        <button className="primary" disabled={busy} onClick={reset}>
+          ＋ New conversation
+        </button>
+        <small>RECENT</small>
+        <nav>
+          {threads.map((t) => (
+            <button
+              key={t.id}
+              disabled={busy}
+              className={id === t.id ? "active" : ""}
+              onClick={() => open(t.id)}
+            >
+              {t.title}
+            </button>
+          ))}
+        </nav>
+        <footer>Local demo · User 1</footer>
+      </aside>
+      <section>
+        <header>
+          Policy research{" "}
+          <span>
+            {id && (
+              <>
+                <button disabled={busy} onClick={() => edit()}>
+                  Rename
+                </button>
+                <button disabled={busy} onClick={() => edit(true)}>
+                  Delete
+                </button>
+              </>
+            )}
+          </span>
+        </header>
+        <article>
+          <div className="inner">
+            {!messages.length && (
+              <>
+                <small>CANADA / SAMPLE POLICIES</small>
+                <h1>Understand your coverage.</h1>
+                <p>
+                  Ask about a clause or select two sample policies to compare
+                  their wording.
+                </p>
+                <div className="cards">
+                  {policies.map((p) => (
+                    <button
+                      key={p.id}
+                      disabled={busy}
+                      aria-pressed={selected.includes(p.id)}
+                      onClick={() =>
+                        pick(
+                          selected.includes(p.id)
+                            ? selected.filter((k) => k !== p.id)
+                            : [...selected.slice(-1), p.id],
+                        )
+                      }
+                    >
+                      <small>
+                        {p.insurer} · {p.category}
+                      </small>
+                      {p.name}
+                    </button>
+                  ))}
+                </div>
+                {chosen.length > 0 ? (
+                  <button
+                    className="primary"
+                    onClick={() =>
+                      suggest(
+                        (chosen.length === 2 ? "Compare" : "Explain") +
+                          " the coverage limits and exclusions for " +
+                          chosen
+                            .map((p) => p.name + " (ID " + p.id + ")")
+                            .join(" and ") +
+                          ". Cite the policy sections.",
+                      )
+                    }
+                  >
+                    {chosen.length === 2
+                      ? "Compare policies"
+                      : "Ask about policy"}{" "}
+                    →
+                  </button>
+                ) : (
+                  !policies.length && (
+                    <p>
+                      {busy
+                        ? "Loading…"
+                        : "No policies loaded. Check the API or import the samples."}
+                    </p>
+                  )
+                )}
+              </>
+            )}
+            {messages.map((m, k) => (
+              <div className={m.role} key={k}>
+                <small>{m.role === "user" ? "YOU" : "POLICYLENS"}</small>
+                {m.role === "user" ? (
+                  m.content
+                ) : (
+                  <MarkdownMessage content={m.content} />
+                )}
+              </div>
+            ))}
+            {pending && <p role="status">Reading response…</p>}
+            <div ref={end} />
+          </div>
+        </article>
+        <div className="bottom">
+          {error && (
+            <div role="alert">
+              {error}{" "}
+              <button disabled={busy} onClick={load}>
+                Refresh list
+              </button>
+            </div>
+          )}
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              send();
+            }}
+          >
+            <textarea
+              aria-label="Policy question"
+              ref={input}
+              placeholder="Ask about a policy…"
+              value={draft}
+              disabled={busy}
+              onChange={(e) => write(e.target.value)}
+              onKeyDown={(e) => {
+                if (
+                  e.key === "Enter" &&
+                  !e.shiftKey &&
+                  !e.nativeEvent.isComposing
+                ) {
+                  e.preventDefault();
+                  send();
+                }
+              }}
+            />
+            {pending ? (
+              <button
+                type="button"
+                className="primary"
+                onClick={() => pending.abort()}
+              >
+                Stop
+              </button>
+            ) : (
+              <button className="primary" disabled={busy || !draft.trim()}>
+                Send ↑
+              </button>
+            )}
+          </form>
+          <footer>
+            Public samples only. Do not enter personal details. Verify answers
+            against the issued policy.
+          </footer>
+        </div>
+      </section>
+    </main>
+  );
+}
+createRoot(document.getElementById("root")!).render(<App />);

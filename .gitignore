@@ -12,3 +12,7 @@ logs/
 *.pem
 *.key
 upload/
+node_modules/
+dist/
+*.tsbuildinfo
+.codex/
