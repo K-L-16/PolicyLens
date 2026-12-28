@@ -1,8 +1,9 @@
-from pydantic import ConfigDict, BaseModel
+from pydantic import BaseModel, ConfigDict
 
 
 class BaseSchema(BaseModel):
     """
     Base schema for all Pydantic models.
     """
-    model_config = ConfigDict(from_attributes =True)
+
+    model_config = ConfigDict(from_attributes=True)

@@ -1,49 +1,48 @@
 from uuid import UUID
 
-from langchain_core.messages import HumanMessage, AIMessage
+from langchain_core.messages import AIMessage, HumanMessage
 from langgraph.graph.state import CompiledStateGraph
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from .exceptions import ChatThreadNotFound
 from .models import ChatThread
 from .repository import ChatThreadRepository
-from .exceptions import ChatThreadNotFound
+from .schemas import ChatHistoryResponse, ChatMessageResponse
 
-from .schemas import ChatHistoryResponse,ChatMessageResponse
 
 class ChatThreadService:
-
-    def __init__(self,session: AsyncSession, agent:CompiledStateGraph):
+    def __init__(self, session: AsyncSession, agent: CompiledStateGraph):
         self.session = session
         self.repository = ChatThreadRepository(session)
         self.agent = agent
 
     async def add(self, user_id: int, title: str) -> ChatThread:
-        #开启事务(用上下文管理），运行完成，自动commit，异常自动rollback
+        # 开启事务(用上下文管理），运行完成，自动commit，异常自动rollback
         async with self.session.begin():
-            #创建对象，对象 映射 到数据库一条数据
+            # 创建对象，对象 映射 到数据库一条数据
             chat_thread = ChatThread(user_id=user_id, title=title)
             await self.repository.add(chat_thread)
             return chat_thread
 
     async def list_by_user(self, user_id: int) -> list[ChatThread]:
-         return await self.repository.list_by_user_id(user_id)
+        return await self.repository.list_by_user_id(user_id)
 
-    async def remove(self, user_id: int, id: str):
+    async def remove(self, user_id: int, id: UUID):
         async with self.session.begin():
-            # 1. 查询会话，校验会话是否属于当前用户
+            # 1. 查询会话，校验会话是否属于current user
             chat_thread = await self.repository.required_owner(user_id, id)
             if not chat_thread:
                 raise ChatThreadNotFound()
 
             # 2. 删除会话的历史消息（State的所有的快照）
-            await self.agent.checkpointer.adelete_thread(id)
+            await self.agent.checkpointer.adelete_thread(str(id))
 
             # 3. 删除会话
             await self.repository.delete(chat_thread)
 
-    async def rename(self, user_id: int, id: str, title: str):
+    async def rename(self, user_id: int, id: UUID, title: str):
         async with self.session.begin():
-            # 1. 查询会话，校验会话是否属于当前用户
+            # 1. 查询会话，校验会话是否属于current user
             chat_thread = await self.repository.required_owner(user_id, id)
             if not chat_thread:
                 raise ChatThreadNotFound()
@@ -57,18 +56,18 @@ class ChatThreadService:
             # 4. 返回
             return chat_thread
 
-    async def get_chat_history(self,user_id:int, thread_id:str):
-        # 1. 查询会话，校验会话是否属于当前用户
-        chat_thread = await self.repository.required_owner(user_id, id)
+    async def get_chat_history(self, user_id: int, thread_id: UUID):
+        # 1. 查询会话，校验会话是否属于current user
+        chat_thread = await self.repository.required_owner(user_id, thread_id)
         if not chat_thread:
             raise ChatThreadNotFound()
-        #2.查询会话历史
-        config = {"configurable":{"thread_id":thread_id}}
+        # 2.查询会话历史
+        config = {"configurable": {"thread_id": str(thread_id)}}
         state_snapshot = await self.agent.aget_state(config)
 
-        #3.封装历史消息
+        # 3.封装历史消息
         messages = []
-        for message in state_snapshot.values.get('messages',[]):
+        for message in state_snapshot.values.get("messages", []):
             # 判断类型，决定role
             if isinstance(message, HumanMessage):
                 role = "user"
@@ -77,14 +76,6 @@ class ChatThreadService:
             else:
                 continue
             if message.text:
-                messages.append(ChatMessageResponse(role = role,content=message.text))
+                messages.append(ChatMessageResponse(role=role, content=message.text))
 
-        return ChatHistoryResponse(
-            thread_id = thread_id,
-            messages = messages
-        )
-
-
-
-
-
+        return ChatHistoryResponse(thread_id=thread_id, messages=messages)

@@ -7,12 +7,13 @@ from app.common.schemas import BaseSchema
 
 
 class ChatThreadCreate(BaseSchema):
-    title: str = Field(default="新会话", min_length=1, max_length=200)
+    title: str = Field(default="New conversation", min_length=1, max_length=200)
 
     @field_validator("title", mode="before")
     @classmethod
     def normalize_title(cls, value: str) -> str:
         return value.strip()
+
 
 class ChatThreadResponse(BaseSchema):
     id: UUID
@@ -20,7 +21,8 @@ class ChatThreadResponse(BaseSchema):
     created_at: datetime
     updated_at: datetime
 
-from typing import Any, Literal
+
+from typing import Literal
 
 
 class ChatMessageResponse(BaseSchema):
@@ -35,4 +37,3 @@ class ChatHistoryResponse(BaseSchema):
 
     thread_id: UUID
     messages: list[ChatMessageResponse]
-

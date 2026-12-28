@@ -6,7 +6,7 @@ from websockets.legacy.framing import serialize_close
 from app.infra.database import AsyncSessionFactory
 from app.modules.product.models import Product
 from app.modules.product.schemas import ProductResponse
-from app.modules.product.service import productService
+from app.modules.product.service import ProductService
 
 
 async def query_candidate_products(
@@ -26,7 +26,7 @@ async def query_candidate_products(
     """
     async with AsyncSessionFactory() as session:
         #1.出啊hi话service
-        service = productService(session)
+        service = ProductService(session)
         #2.调用service，得到候选产品
         products:list[Product] = await service.list_candidates(
             categories,

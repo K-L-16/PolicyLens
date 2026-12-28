@@ -1,16 +1,16 @@
-
-from contextlib import asynccontextmanager, AsyncExitStack
-
 import logging
-import uvicorn
+from contextlib import AsyncExitStack, asynccontextmanager
 
+import uvicorn
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
+from app.core.config import settings
 from app.core.exceptions import ApplicationError
 from app.core.logging import configure_logging, get_logger
-from app.core.config import settings
-
+from app.modules.chat.router import router as chat_router
+from app.modules.chat_thread.router import router as chat_thread_router
+from app.modules.product.router import router as product_router
 
 # 日志配置
 configure_logging(settings.logging.level)
@@ -23,29 +23,25 @@ logger = get_logger(__name__)
 @asynccontextmanager
 async def lifespan(app: FastAPI):
 
-    logger.info("项目启动中，正在初始化...")
+    logger.info("Starting service")
 
+    from app.agents.orchestrator import init_insurance_agent
+    from app.infra.checkpointer import (
+        close_checkpointer,
+        init_checkpointer,
+    )
     from app.infra.database import (
         check_database,
         close_database,
     )
-
-    from app.infra.checkpointer import (
-        init_checkpointer,
-        close_checkpointer,
-    )
-
     from app.rag.factory import (
-        create_vector_store,
         close_vector_store,
+        create_vector_store,
     )
-
     from app.rag.reranker import CohereReranker
     from app.rag.retriever import ParentChunkRetriever
-    from app.agents.orchestrator import init_insurance_agent
 
     async with AsyncExitStack() as stack:
-
         # 1. 初始化数据库
         stack.push_async_callback(close_database)
         await check_database()
@@ -79,15 +75,15 @@ async def lifespan(app: FastAPI):
             retriever=retriever,
         )
 
-        logger.info("项目初始化完成")
+        logger.info("Service ready")
 
         try:
             yield
 
         finally:
-            logger.info("项目关闭中，正在释放资源...")
+            logger.info("Stopping service")
 
-    logger.info("项目资源释放完成")
+    logger.info("Resources released")
 
 
 # 初始化 FastAPI
@@ -99,27 +95,14 @@ app = FastAPI(
 
 
 # 注册产品路由
-from app.modules.product.router import router as product_router
 
-app.include_router(product_router)
-
-
-# 注册会话路由
-from app.modules.chat_thread.router import router as chat_thread_router
-
-app.include_router(chat_thread_router)
+for router in (product_router, chat_thread_router, chat_router):
+    app.include_router(router)
 
 
-# 注册聊天路由
-from app.modules.chat.router import router as chat_router
-
-app.include_router(chat_router)
-
-
-# 健康检查接口
-@app.get("/healthy", summary="健康检查", tags=["Health Check"])
+@app.get("/healthy", summary="Health check", tags=["Health Check"])
 async def health_check() -> dict[str, str]:
-    """健康检查接口，返回服务状态。"""
+    """Return service health."""
 
     logger.info("Health check endpoint called")
 
@@ -130,9 +113,7 @@ async def health_check() -> dict[str, str]:
 @app.exception_handler(ApplicationError)
 def handle_exception(request: Request, exc: ApplicationError):
 
-    logging.error(
-        f"处理异常，请求路径：{request.url}，异常信息：{exc}"
-    )
+    logging.error(f"Failed request {request.url} error: {exc}")
 
     return JSONResponse(
         status_code=exc.status_code,
@@ -144,17 +125,10 @@ def handle_exception(request: Request, exc: ApplicationError):
 
 
 if __name__ == "__main__":
-
-    import sys
-
     uvicorn.run(
         "app.main:app",
         host=settings.app.host,
         port=settings.app.port,
         reload=False,
-        loop=(
-            "asyncio:SelectorEventLoop"
-            if sys.platform == "win32"
-            else "auto"
-        ),
+        loop="asyncio",
     )

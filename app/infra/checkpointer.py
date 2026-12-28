@@ -1,6 +1,7 @@
+from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 from psycopg.rows import dict_row
 from psycopg_pool import AsyncConnectionPool
-from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
+
 from app.core.config import settings
 from app.core.logging import get_logger
 
@@ -8,7 +9,7 @@ logger = get_logger(__name__)
 
 # 1. 创建连接池
 checkpoint_pool = AsyncConnectionPool(
-    conninfo=settings.db.checkpoint_url,
+    conninfo=settings.db.checkpointer_url,
     min_size=3,  # 池最小连接数
     max_size=10,  # 池最大连接数
     kwargs={
@@ -18,6 +19,7 @@ checkpoint_pool = AsyncConnectionPool(
     },
     open=False,  # 不自动创建连接
 )
+
 
 # 2. 初始化连接
 async def init_checkpointer() -> AsyncPostgresSaver:
@@ -30,7 +32,7 @@ async def init_checkpointer() -> AsyncPostgresSaver:
     # 2. 创建checkpointer
     checkpointer = AsyncPostgresSaver(checkpoint_pool)
     await checkpointer.setup()
-    logger.info("Checkpointer初始化成功~✅")
+    logger.info("Checkpoint storage ready")
     return checkpointer
 
 
@@ -38,4 +40,4 @@ async def init_checkpointer() -> AsyncPostgresSaver:
 async def close_checkpointer() -> None:
     """关闭Checkpointer连接池"""
     await checkpoint_pool.close()
-    logger.info("Checkpointer连接池已关闭")
+    logger.info("Checkpoint pool closed")

@@ -1,5 +1,6 @@
 from decimal import Decimal
-from pydantic import BaseModel, field_validator
+
+from pydantic import field_validator
 
 from app.common.schemas import BaseSchema
 
@@ -12,8 +13,8 @@ class ProductResponse(BaseSchema):
     clause_name: str
     category: str
     insurer: str
-    image_url: str
-    description: str
+    image_url: str | None
+    description: str | None
     min_premium: Decimal | None
     max_premium: Decimal | None
     target_group: str | None
@@ -24,4 +25,3 @@ class ProductResponse(BaseSchema):
     @classmethod
     def normalize_highlights(cls, value: list[str] | None) -> list[str]:
         return value or []
-

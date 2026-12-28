@@ -1,9 +1,7 @@
-
 from pathlib import Path
 
-from pydantic import Field, computed_field, PostgresDsn
+from pydantic import Field, PostgresDsn, computed_field
 from pydantic_settings import BaseSettings, SettingsConfigDict
-
 
 # 以当前文件为基准，向上找到项目根目录
 APP_ROOT = Path(__file__).resolve().parents[2]
@@ -27,7 +25,7 @@ class AppSettings(EnvSettings):
     port: int = Field(alias="APP_PORT", default=8001)
     debug: bool = Field(
         alias="APP_DEBUG",
-        default=True,
+        default=False,
         description="是否开启 FastAPI 的 DEBUG 模式",
     )
 
@@ -52,7 +50,8 @@ class DatabaseSettings(EnvSettings):
             host=self.host,
             port=self.port,
             username=self.user,
-            password=self.password
+            password=self.password,
+            path=self.name,
         ).encoded_string()
 
     @computed_field
@@ -82,42 +81,31 @@ class LLMSettings(EnvSettings):
     api_key: str = Field(alias="DEEPSEEK_API_KEY")
     chat_model: str = Field(
         alias="CHAT_MODEL",
-        default="deepseek-flash",
+        default="deepseek:deepseek-chat",
     )
 
+
 class RAGSettings(EnvSettings):
+    embedding_model: str = "text-embedding-3-small"
+    embedding_base_url: str = "https://api.openai.com/v1"
+    embedding_api_key: str = Field(min_length=1)
+    milvus_collection: str = "canada_insurance_en_v1"
+
     """RAG相关配置"""
 
     # Docling
-    docling_device: str = Field(
-        default="cpu",
-        alias="DOCLING_DEVICE"
-    )
+    docling_device: str = Field(default="cpu", alias="DOCLING_DEVICE")
 
-    docling_num_threads: int = Field(
-        default=4,
-        alias="DOCLING_NUM_THREADS"
-    )
+    docling_num_threads: int = Field(default=4, alias="DOCLING_NUM_THREADS")
 
     # Milvus
-    milvus_host: str = Field(
-        default="127.0.0.1",
-        alias="MILVUS_HOST"
-    )
+    milvus_host: str = Field(default="127.0.0.1", alias="MILVUS_HOST")
 
-    milvus_port: int = Field(
-        default=19530,
-        alias="MILVUS_PORT"
-    )
+    milvus_port: int = Field(default=19530, alias="MILVUS_PORT")
 
-    reranker_api_key: str = Field(
-        alias="RERANKER_API_KEY"
-    )
+    reranker_api_key: str = Field(alias="RERANKER_API_KEY")
 
-    reranker_model: str = Field(
-        default="rerank-v3.5",
-        alias="RERANKER_MODEL"
-    )
+    reranker_model: str = Field(default="rerank-v3.5", alias="RERANKER_MODEL")
 
     @computed_field
     @property
@@ -129,7 +117,6 @@ class LoggingSettings(EnvSettings):
     """日志相关配置"""
 
     level: str = Field(alias="LOGGING_LEVEL", default="INFO")
-
 
 
 class Settings(BaseSettings):

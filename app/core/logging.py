@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import logging
@@ -20,9 +19,7 @@ def configure_logging(level: str = "INFO") -> None:
 
     console_handler = logging.StreamHandler(sys.stdout)
     console_handler.setLevel(log_level)
-    console_handler.setFormatter(
-        logging.Formatter("%(message)s")
-    )
+    console_handler.setFormatter(logging.Formatter("%(message)s"))
 
     root_logger.addHandler(console_handler)
 
@@ -30,27 +27,18 @@ def configure_logging(level: str = "INFO") -> None:
     processors: list[Any] = [
         # 合并 request_id、conversation_id 等上下文变量
         structlog.contextvars.merge_contextvars,
-
         # 添加 Logger 名称
         structlog.stdlib.add_logger_name,
-
         # 添加日志级别
         structlog.stdlib.add_log_level,
-
         # 添加时间
-        structlog.processors.TimeStamper(
-            fmt="%Y-%m-%d %H:%M:%S", utc=False
-        ),
-
+        structlog.processors.TimeStamper(fmt="%Y-%m-%d %H:%M:%S", utc=False),
         # 允许添加占位符参数
         structlog.stdlib.PositionalArgumentsFormatter(),
-
         # 渲染 stack_info=True
         structlog.processors.StackInfoRenderer(),
-
         # 渲染异常堆栈
         structlog.processors.format_exc_info,
-
         # 彩色控制台渲染
         structlog.dev.ConsoleRenderer(colors=True),
     ]
@@ -64,9 +52,7 @@ def configure_logging(level: str = "INFO") -> None:
 
     # 控制第三方库日志数量
     logging.getLogger("sqlalchemy.engine").setLevel(
-        logging.INFO
-        if log_level == logging.DEBUG
-        else logging.WARNING
+        logging.INFO if log_level == logging.DEBUG else logging.WARNING
     )
 
     logging.getLogger("httpx").setLevel(logging.WARNING)

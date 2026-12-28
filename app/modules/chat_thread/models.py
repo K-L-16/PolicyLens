@@ -20,6 +20,6 @@ class ChatThread(Base, CreateAtMixin, UpdateAtMixin):
     user_id: Mapped[int] = mapped_column(BigInteger)
     title: Mapped[str] = mapped_column(
         String(200),
-        default="新会话",
-        server_default="新会话",
+        default="New conversation",
+        server_default="New conversation",
     )
