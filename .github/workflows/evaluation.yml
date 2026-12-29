@@ -1,0 +1,64 @@
+name: Policy evaluation
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      experiment:
+        description: Optional metered run on synthetic data
+        type: choice
+        options: [offline, generation, providers]
+        default: offline
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - name: Check reproducibility and quality thresholds
+        run: |
+          python -m evaluations.build
+          python -m evaluations.benchmark > retrieval.md
+          cat retrieval.md >> "$GITHUB_STEP_SUMMARY"
+          diff -u evaluations/reports/retrieval.md retrieval.md
+          git diff --exit-code -- evaluations/documents evaluations/datasets
+          python -m pip install -r requirements-text.txt
+          python -m unittest discover -s tests -p test_quality.py -v
+  live:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.experiment != 'offline'
+    needs: benchmark
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - run: python -m pip install -r requirements-text.txt
+      - if: inputs.experiment == 'generation'
+        env:
+          CHAT_MODEL: ${{ vars.CHAT_MODEL }}
+          JUDGE_MODEL: ${{ vars.JUDGE_MODEL }}
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+        run: |
+          : "${CHAT_MODEL:?Set CHAT_MODEL}" "${DEEPSEEK_API_KEY:?Set DEEPSEEK_API_KEY}"
+          python -m evaluations.live > live.json
+      - if: inputs.experiment == 'providers'
+        env:
+          EMBEDDING_MODEL: ${{ vars.EMBEDDING_MODEL }}
+          RERANKER_MODEL: ${{ vars.RERANKER_MODEL }}
+          EMBEDDING_API_KEY: ${{ secrets.EMBEDDING_API_KEY }}
+          RERANKER_API_KEY: ${{ secrets.RERANKER_API_KEY }}
+        run: |
+          : "${EMBEDDING_MODEL:?}" "${RERANKER_MODEL:?}" "${EMBEDDING_API_KEY:?}" "${RERANKER_API_KEY:?}"
+          python -m evaluations.providers > live.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: synthetic-results
+          path: live.json
+          retention-days: 7

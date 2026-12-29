@@ -87,3 +87,13 @@ The router handles simple turns. The supervisor selects a bounded task list, the
 The chat API accepts `document_ids` and `draft_requested`. An SSE `approval` event includes the draft body and action ID. Recover pending reviews with `GET /api/v1/chat/{thread_id}/approval`. Send `thread_id`, `action_id` and a boolean `approved` to `POST /api/v1/chat/resume`. List saved drafts via `GET /api/v1/chat/{thread_id}/drafts`. A Redis lock serializes chat and review per thread. PostgreSQL enforces unique action IDs.
 
 Workflow tests use a deterministic model and retrieval fixtures. They check parallel result merging, cancellation, replay rejection, checkpoint recovery with a rebuilt graph and local MCP discovery. They do not measure live model quality.
+
+## Evaluation and reliability
+
+[Benchmark and methodology](evaluations/README.md) · [Measured results](evaluations/reports/retrieval.md) · [CI runs](https://github.com/K-L-16/PolicyLens/actions/workflows/evaluation.yml)
+
+100 synthetic cases cover policy questions, social routing and document instruction screening. On **19 answerable held-out questions**, SQLite BM25 scored **0.7368 Recall@3**. Adding fixed vocabulary expansions and the previous question scored **1.0000**. Plans share templates and the expansions match this vocabulary. This small regression benchmark cannot establish production accuracy or the performance of Milvus, DeepSeek or Cohere.
+
+For optional LangSmith metadata traces set `POLICYLENS_TRACING=true`, `LANGSMITH_API_KEY` and `LANGSMITH_PROJECT`. Keep automatic tracing off. HTTP responses include an X-Request-ID. The exporter records linked operation timings, generic failures, status codes and available chat token counts. It omits document contents, prompts, exception details and user IDs. Token counts depend on provider metadata. Costs are not inferred.
+
+Read-only calls have bounded retries with jitter. Long Retry-After responses skip an immediate retry. A transient rewrite failure uses the original question. Degraded retrieval still requires verified quotations. The document screen blocks selected instruction patterns and can miss paraphrases or reject legitimate text. Backend authorization and per-role tool restrictions remain mandatory.
