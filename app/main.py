@@ -4,10 +4,14 @@ from contextlib import AsyncExitStack, asynccontextmanager
 import uvicorn
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
+from redis.asyncio import Redis
+from redis.exceptions import RedisError
 
 from app.core.config import settings
 from app.core.exceptions import ApplicationError
 from app.core.logging import configure_logging, get_logger
+from app.infra.security import Security
+from app.modules.auth import router as auth_router
 from app.modules.chat.router import router as chat_router
 from app.modules.chat_thread.router import router as chat_thread_router
 from app.modules.product.router import router as product_router
@@ -42,6 +46,15 @@ async def lifespan(app: FastAPI):
     from app.rag.retriever import ParentChunkRetriever
 
     async with AsyncExitStack() as stack:
+        app.state.security = Security()
+        app.state.redis = Redis.from_url(
+            app.state.security.redis_url,
+            decode_responses=True,
+            socket_timeout=3,
+            socket_connect_timeout=3,
+        )
+        stack.push_async_callback(app.state.redis.aclose)
+        await app.state.redis.ping()
         # 1. 初始化数据库
         stack.push_async_callback(close_database)
         await check_database()
@@ -96,8 +109,15 @@ app = FastAPI(
 
 # 注册产品路由
 
-for router in (product_router, chat_thread_router, chat_router):
+for router in (auth_router, product_router, chat_thread_router, chat_router):
     app.include_router(router)
+
+
+@app.exception_handler(RedisError)
+async def unavailable(request: Request, exc: RedisError):
+    return JSONResponse(
+        status_code=503, content={"detail": "Session service unavailable"}
+    )
 
 
 @app.get("/healthy", summary="Health check", tags=["Health Check"])

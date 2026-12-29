@@ -1,11 +1,19 @@
 import { useEffect, useState, useRef } from "react";
 import { createRoot } from "react-dom/client";
-import { api, chat, Message, Thread, Policy } from "./api";
+import {
+  signIn,
+  clearSession,
+  api,
+  chat,
+  Message,
+  Thread,
+  Policy,
+} from "./api";
 import { MarkdownMessage } from "./MarkdownMessage";
 import "./styles.css";
 
 const base = "/chat-threads";
-function App() {
+function App({ name }: { name: string }) {
   const [threads, update] = useState<Thread[]>([]),
     [policies, catalog] = useState<Policy[]>([]);
   const [id, select] = useState(""),
@@ -139,7 +147,20 @@ function App() {
             </button>
           ))}
         </nav>
-        <footer>Local demo · User 1</footer>
+        <footer>
+          {name}{" "}
+          <button
+            disabled={busy}
+            onClick={() =>
+              run(async () => {
+                await api("/auth/logout", "POST");
+                clearSession();
+              })
+            }
+          >
+            Sign out
+          </button>
+        </footer>
       </aside>
       <section>
         <header>
@@ -288,4 +309,91 @@ function App() {
     </main>
   );
 }
-createRoot(document.getElementById("root")!).render(<App />);
+function Account() {
+  const [name, setName] = useState(""),
+    [register, toggle] = useState(false),
+    [error, warn] = useState(""),
+    [busy, setBusy] = useState(false);
+  useEffect(() => {
+    const reset = () => {
+      setName("");
+      warn("");
+      toggle(false);
+    };
+    window.addEventListener("signed-out", reset);
+    return () => window.removeEventListener("signed-out", reset);
+  }, []);
+  if (name) return <App name={name} />;
+  return (
+    <div className="account">
+      <b className="logo">
+        <i />
+        PolicyLens
+      </b>
+      <h1>{register ? "Create account" : "Sign in"}</h1>
+      <form
+        onSubmit={async (e) => {
+          e.preventDefault();
+          const data = new FormData(e.currentTarget);
+          setBusy(true);
+          warn("");
+          try {
+            const username = String(data.get("username"));
+            await signIn(
+              username,
+              String(data.get("password")),
+              register ? String(data.get("email")) : undefined,
+            );
+            setName(username);
+          } catch (err) {
+            warn(err instanceof Error ? err.message : "Try again");
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        <label>
+          Username
+          <input
+            required
+            name="username"
+            pattern="[A-Za-z0-9_.\-]{3,64}"
+            autoComplete="username"
+          />
+        </label>
+        {register && (
+          <label>
+            Email
+            <input required type="email" name="email" />
+          </label>
+        )}
+        <label>
+          Password · 10 characters minimum
+          <input
+            required
+            type="password"
+            minLength={10}
+            maxLength={128}
+            name="password"
+            autoComplete={register ? "new-password" : "current-password"}
+          />
+        </label>
+        {error && <div role="alert">{error}</div>}
+        <button disabled={busy} className="primary">
+          {register ? "Create account" : "Sign in"}
+        </button>
+      </form>
+      <button
+        disabled={busy}
+        onClick={() => {
+          toggle(!register);
+          warn("");
+        }}
+      >
+        {register ? "Already registered? Sign in" : "Create an account"}
+      </button>
+      <footer>Local research workspace · Use test credentials only</footer>
+    </div>
+  );
+}
+createRoot(document.getElementById("root")!).render(<Account />);

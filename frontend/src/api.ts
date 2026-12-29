@@ -7,24 +7,84 @@ export type Policy = {
   category: string;
 };
 
+type Tokens = { access_token: string; refresh_token: string };
+let session: Tokens | null = null;
+let refreshing: Promise<void> | null = null;
+export function clearSession() {
+  session = null;
+  window.dispatchEvent(new Event("signed-out"));
+}
+export async function signIn(
+  username: string,
+  password: string,
+  email?: string,
+) {
+  if (email)
+    await request("/auth/register", "POST", { username, password, email });
+  session = await (
+    await request("/auth/login", "POST", { username, password })
+  ).json();
+}
+async function renew(old: Tokens) {
+  const response = await request("/auth/refresh", "POST", {
+    refresh_token: old.refresh_token,
+  });
+  const next = await response.json();
+  if (session === old) session = next;
+}
 async function request(
   path: string,
   method = "GET",
   body?: unknown,
   signal?: AbortSignal,
-) {
+  retry = true,
+): Promise<Response> {
+  const old = session;
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+  };
+  if (old) headers.Authorization = "Bearer " + old.access_token;
   const response = await fetch("/api/v1" + path, {
     method,
     signal,
-    headers: { "Content-Type": "application/json", "x-user-id": "1" },
+    headers,
     body: JSON.stringify(body),
   });
-  if (!response.ok)
+  if (response.ok) return response;
+  if (
+    response.status === 401 &&
+    old &&
+    retry &&
+    !["/auth/login", "/auth/register", "/auth/refresh"].includes(path)
+  ) {
+    if (session === old) {
+      refreshing ??= renew(old).finally(() => {
+        refreshing = null;
+      });
+      try {
+        await refreshing;
+      } catch (e) {
+        if (session === old) clearSession();
+        throw e;
+      }
+    }
+    if (session && session !== old)
+      return request(path, method, body, signal, false);
+  }
+  if (response.status === 429)
     throw Error(
-      (await response.json().catch(() => null))?.message ||
-        "Check the local PolicyLens API and try again.",
+      "Request limit reached. Try again in " +
+        response.headers.get("Retry-After") +
+        " seconds.",
     );
-  return response;
+  const error = await response.json().catch(() => null);
+  throw Error(
+    error?.message ||
+      (typeof error?.detail === "string"
+        ? error.detail
+        : error?.detail?.[0]?.msg) ||
+      "Check the local PolicyLens API.",
+  );
 }
 export async function api<T>(
   path: string,

@@ -10,7 +10,7 @@ from app.common.models import Base, CreateAtMixin, UpdateAtMixin
 class ChatThread(Base, CreateAtMixin, UpdateAtMixin):
     """客服会话"""
 
-    __tablename__ = "chat_thread"
+    __tablename__ = "chat_threads"
 
     id: Mapped[UUID] = mapped_column(
         PG_UUID(as_uuid=True),

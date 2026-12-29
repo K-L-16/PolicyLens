@@ -27,6 +27,7 @@ dependencies = [
     "pydantic>=2.13.4",
     "pydantic-settings>=2.14.2",
     "pyjwt>=2.13.0",
+    "redis>=6",
     "pymilvus>=3.0.0",
     "pypdf>=6.14.2",
     "sqlalchemy[asyncio]>=2.0.51",

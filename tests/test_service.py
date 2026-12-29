@@ -10,7 +10,7 @@ for name in [
     "RERANKER_API_KEY",
     "APP_NAME",
 ]:
-    os.environ[name] = "offline"
+    os.environ.setdefault(name,"offline")
 from langchain_core.messages import AIMessage, HumanMessage
 from langgraph.checkpoint.memory import InMemorySaver
 

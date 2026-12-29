@@ -1,10 +1,11 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Header, Request, Response, status
+from fastapi import APIRouter, Depends, Request, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.infra.database import get_session
+from app.modules.auth import current_id
 
 from .schemas import ChatHistoryResponse, ChatThreadCreate, ChatThreadResponse
 from .service import ChatThreadService
@@ -20,7 +21,7 @@ def get_service(request: Request, session: AsyncSession = Depends(get_session)):
 @router.post("", response_model=ChatThreadResponse)
 async def create_chat_thread(
     request: ChatThreadCreate,
-    user_id: Annotated[int, Header(alias="x-user-id")],
+    user_id: Annotated[int, Depends(current_id)],
     service: ChatThreadService = Depends(get_service),
 ):
     # 创建会话
@@ -29,7 +30,7 @@ async def create_chat_thread(
 
 @router.get("", response_model=list[ChatThreadResponse])
 async def list_by_user(
-    user_id: Annotated[int, Header(alias="x-user-id")],
+    user_id: Annotated[int, Depends(current_id)],
     service: ChatThreadService = Depends(get_service),
 ):
     """List conversations"""
@@ -41,7 +42,7 @@ async def list_by_user(
 async def rename(
     thread_id: UUID,
     request: ChatThreadCreate,
-    user_id: Annotated[int, Header(alias="x-user-id")],
+    user_id: Annotated[int, Depends(current_id)],
     service: ChatThreadService = Depends(get_service),
 ):
     """Rename conversation"""
@@ -52,7 +53,7 @@ async def rename(
 @router.get("/{thread_id}/messages", response_model=ChatHistoryResponse)
 async def get_chat_history(
     thread_id: UUID,
-    user_id: Annotated[int, Header(alias="x-user-id")],
+    user_id: Annotated[int, Depends(current_id)],
     service: ChatThreadService = Depends(get_service),
 ):
     """Get conversation history"""
@@ -66,7 +67,7 @@ async def get_chat_history(
 )
 async def delete_chat_thread(
     thread_id: UUID,
-    user_id: Annotated[int, Header(alias="x-user-id")],
+    user_id: Annotated[int, Depends(current_id)],
     service: ChatThreadService = Depends(get_service),
 ) -> Response:
     """Delete conversation"""
