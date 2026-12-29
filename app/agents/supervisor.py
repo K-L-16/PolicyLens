@@ -8,6 +8,7 @@ from langchain_core.messages import AIMessage, HumanMessage
 from langgraph.graph import END
 from pydantic import BaseModel, Field
 
+from .context import user_window
 from .schemas import WorkflowState
 
 
@@ -41,7 +42,12 @@ def supervisor(model):
             model,
             Plan,
             "Select only requested tasks: comparison for comparing multiple policies, claim for claim preparation, recommendation for finding new products. For a clause lookup use an empty list. Never authorize writes.",
-            dict(question=q, count=len(docs)),
+            dict(
+                question=q,
+                count=len(docs),
+                older_goals=state.get("summary", ""),
+                recent=user_window(state)[:-1],
+            ),
         )
         tasks = list(dict.fromkeys(plan.tasks))
         if len(docs) > 1 and "comparison" not in tasks:

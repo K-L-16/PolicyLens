@@ -9,9 +9,10 @@ from langgraph.types import Command
 from app.rag.retriever import ParentChunkRetriever
 
 from .chitchat import init_chitchat_agent
+from .context import bounded_advisor, compact
 from .insurance_advisor import init_insurance_advisor
 from .intent_router import IntentRouter
-from .schemas import WorkflowState, Intent
+from .schemas import Intent, WorkflowState
 from .supervisor import attach
 
 
@@ -50,7 +51,7 @@ def create_route_node(router: IntentRouter, supervised=False):
 
         context = (
             f"Previous workflow: {previous_workflow}\n"
-            f"Previous answer: {previous_ai_message}"
+            f"Previous answer: {previous_ai_message[:600]}"
         )
 
         if supervised and (state.get("document_ids") or state.get("draft_requested")):
@@ -151,7 +152,7 @@ async def init_insurance_agent(
 
     builder.add_node(
         "recommendation_plan",
-        insurance_advisor,
+        bounded_advisor(insurance_advisor),
     )
 
     builder.add_node(
@@ -169,7 +170,9 @@ async def init_insurance_agent(
     builder.add_node("fallback", fallback_node)
 
     # 7. 注册边
-    builder.add_edge(START, "route")
+    builder.add_node("compact", compact)
+    builder.add_edge(START, "compact")
+    builder.add_edge("compact", "route")
 
     builder.add_edge("recommendation_plan", END)
     builder.add_edge("chitchat", END)

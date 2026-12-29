@@ -1,7 +1,7 @@
 from typing import NotRequired
 
 from langchain.chat_models import init_chat_model
-from langchain_core.messages import AIMessage, SystemMessage
+from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 from langgraph.constants import END, START
 from langgraph.graph import StateGraph
 from langgraph.graph.state import CompiledStateGraph
@@ -68,7 +68,7 @@ class ChitChatWorkflow:
         response = await self.model.ainvoke(
             [
                 SystemMessage(content=SYSTEM_PROMPT),
-                *state["messages"],
+                HumanMessage(content=state["messages"][-1].text),
             ]
         )
 
