@@ -41,7 +41,7 @@ Keep the FastAPI server running on 127.0.0.1:8001. In a second terminal with Nod
     npm ci
     npm run dev
 
-Open http://localhost:5173. Vite proxies /api to FastAPI. Override VITE_BACKEND_HOST and VITE_BACKEND_PORT in frontend/.env.local if needed. The frontend Dockerfile builds a static Nginx image with BACKEND_HOST and BACKEND_PORT settings. Do not expose this demo publicly. Register and sign in. Reloading clears the in-memory tokens. The catalogue and chat require the backend. Select two sample cards to draft a comparison, then review and send. No purchase, upload or live claims flow is enabled.
+Open http://localhost:5173. Vite proxies /api to FastAPI. Override VITE_BACKEND_HOST and VITE_BACKEND_PORT in frontend/.env.local if needed. The frontend Dockerfile builds a static Nginx image with BACKEND_HOST and BACKEND_PORT settings. Do not expose this demo publicly. Register and sign in. Reloading clears the in-memory tokens. The catalogue and chat require the backend. Select two sample cards to draft a comparison, then review and send. Open Policy library to analyze uploaded PDFs. Purchases and live claims are unavailable.
 
 The web client adapts the supplied React tutorial's Markdown renderer, Vite proxy and Nginx configuration. Check redistribution rights before publishing.
 
@@ -58,3 +58,18 @@ Register at POST /api/v1/auth/register with username, email and password. Login 
 The server reads roles from PostgreSQL. A database operator can assign admin to a trusted test account. Only admins may DELETE /api/v1/products/cache. Even admins cannot read another account's chats. The public catalogue cache expires after five minutes. Invalidation increments its generation. Chat uses a per-user fixed window starting at first use, default 10 requests per minute. Auth registration and login share 20 attempts per minute per client IP. Reverse proxies may share this bucket. A 429 includes Retry-After in seconds.
 
 For integration tests use only disposable databases, set POLICYLENS_INTEGRATION=1 and configure DB_* and REDIS_URL as in the CI workflow. Tests insert users and invalidate catalogue entries. The default test command skips external services.
+
+## Policy library
+
+For an existing Phase 3 database, apply deploy/postgres/init/04-documents.sql once with psql. A new Compose database runs all four files. Install the updated requirements and restart the backend. This feature needs a separate Milvus collection named after MILVUS_COLLECTION with the suffix _documents. No existing collection is overwritten.
+
+1. Sign in and expand **Policy library**. Upload a synthetic text PDF (12 MiB, 1–150 nonempty pages). The library reads physical pages with pypdf regardless of the legacy catalogue parser. OCR and password-protected documents are unsupported.
+2. Admins can create or edit public products, then select **Publish** as the destination. All signed-in users can read public documents. Only the owner can access private documents, even when another user is an admin.
+3. Select one to four ready documents, ask a question and inspect each side-by-side finding. Click a PDF page to open that specific version in a browser PDF viewer. Only the last question is used for follow-ups. Library results are separate from saved chat history. The original product chat still uses its own offline catalogue.
+4. Choose **New version** to replace a document. Reindex creates a fresh build. A digest match reuses a ready version within the same account or public product. Metadata is reserved under PostgreSQL advisory locks. Only a completed build becomes searchable in a transaction. Failed and archived files can consume space until the whole document is deleted. Retry an interrupted upload after 15 minutes. Storage deletion across systems is not transactional.
+
+POST /api/v1/library/analyze accepts document_ids, question and optional previous_question. The server authorizes every document before model calls. Each active build has its own server-generated filter, hybrid dense/BM25 retrieval, reciprocal rank fusion and reranking. EVIDENCE_BYTES caps UTF-8 excerpt bytes across documents, excluding prompt overhead. EVIDENCE_MIN_SCORE is an uncalibrated Cohere cutoff. On transient reranker failure the service labels results as degraded and requires lexical overlap. Exact quoted text must occur on the assigned page. This check does not establish that the summary follows from the quote. Verify the original.
+
+Storage defaults to data/policies outside Git. For MinIO create a private bucket, set DOCUMENT_STORAGE=minio, MINIO_ENDPOINT, MINIO_BUCKET, MINIO_ACCESS_KEY, MINIO_SECRET_KEY and MINIO_SECURE. Keep a stable backend for already uploaded files. Use TLS outside local development. Do not upload personal data. Embedding, reranking and answer providers may receive policy text. Files are processed synchronously within the request. Use only trusted sample PDFs.
+
+Library integration tests use real PostgreSQL, Redis, PDF parsing and local storage with deterministic doubles for Milvus and external AI providers. MinIO, live model quality and OCR are not covered.

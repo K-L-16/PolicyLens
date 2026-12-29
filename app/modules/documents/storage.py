@@ -1,7 +1,8 @@
-from pathlib import Path
 from io import BytesIO
+from pathlib import Path
 from typing import Literal
-from app.core.config import EnvSettings, APP_ROOT
+
+from app.core.config import APP_ROOT, EnvSettings
 
 
 class StorageSettings(EnvSettings):

@@ -1,11 +1,26 @@
+import asyncio
 from typing import Literal
+from urllib.parse import quote
 from uuid import UUID
-from fastapi import APIRouter, Depends, HTTPException, Request
+
+from fastapi import (
+    APIRouter,
+    Depends,
+    HTTPException,
+    Query,
+    Request,
+    Response,
+    UploadFile,
+)
 from pydantic import BaseModel, Field
 from sqlalchemy import text
+
 from app.infra.database import AsyncSessionFactory
-from app.infra.security import cache
-from app.modules.auth import admin, principal, one
+from app.infra.security import cache, limit
+from app.modules.auth import admin, one, principal
+
+from .search import Question, analyze
+from .service import authorize, ingest, lock, row
 
 router = APIRouter(prefix="/api/v1", tags=["Policy library"])
 
@@ -72,12 +87,6 @@ async def private(u=Depends(principal)):
 @router.get("/public/documents")
 async def public(u=Depends(principal)):
     return await listing(u["id"], True)
-
-
-import asyncio
-from urllib.parse import quote
-from fastapi import UploadFile, Response, Query
-from .service import authorize, ingest, lock, row
 
 
 async def upload(request, u, file, **kwargs):
@@ -193,10 +202,6 @@ async def remove(key: UUID, request: Request, u=Depends(principal)):
         for item in items:
             await asyncio.to_thread(request.app.state.files.remove, item.id)
         await db.execute(text("DELETE FROM documents WHERE id=:key"), dict(key=key))
-
-
-from .search import Question, analyze
-from app.infra.security import limit
 
 
 @router.post("/library/analyze")

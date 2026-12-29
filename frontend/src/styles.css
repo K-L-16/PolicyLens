@@ -183,7 +183,10 @@ th {
     padding: 9px 14px;
     gap: 4px;
   }
-  aside footer {grid-column:1/-1;margin:0;}
+  aside footer {
+    grid-column: 1/-1;
+    margin: 0;
+  }
   aside small {
     display: none;
   }
@@ -223,4 +226,49 @@ th {
   border-radius: 6px;
   padding: 9px;
   margin-top: 5px;
+}
+.library {
+  margin-bottom: 24px;
+  border-bottom: 1px solid #d6e5de;
+  padding-bottom: 12px;
+}
+.library summary {
+  cursor: pointer;
+  color: #00685d;
+  font-weight: 600;
+}
+.library fieldset {
+  min-width: 0;
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.library form {
+  display: grid;
+  grid-template-columns: 100%;
+  margin: 10px 0;
+}
+.library input,
+.library select {
+  padding: 8px;
+  max-width: 100%;
+  font: inherit;
+}
+.doc {
+  border-top: 1px solid #dae4df;
+  padding: 12px 0;
+}
+.library q {
+  font: italic 15px Georgia;
+  color: #496060;
+}
+.library button {
+  color: #00685d;
+}
+.library .primary {
+  color: white;
+}
+.library .cards button {
+  padding: 6px;
+  margin: 4px;
 }

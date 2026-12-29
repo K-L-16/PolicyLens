@@ -1,11 +1,15 @@
-import asyncio, hashlib, logging
+import asyncio
+import hashlib
+import logging
 from io import BytesIO
 from uuid import uuid4
+
 from fastapi import HTTPException
-from sqlalchemy import text
-from pypdf import PdfReader
 from langchain_core.documents import Document
 from langchain_text_splitters import RecursiveCharacterTextSplitter
+from pypdf import PdfReader
+from sqlalchemy import text
+
 from app.infra.database import AsyncSessionFactory
 
 logger = logging.getLogger(__name__)

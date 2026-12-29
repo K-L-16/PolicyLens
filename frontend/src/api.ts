@@ -1,6 +1,7 @@
 export type Thread = { id: string; title: string };
 export type Message = { role: "user" | "assistant"; content: string };
 export type Policy = {
+  description?: string | null;
   id: number;
   name: string;
   insurer: string;
@@ -32,7 +33,7 @@ async function renew(old: Tokens) {
   const next = await response.json();
   if (session === old) session = next;
 }
-async function request(
+export async function request(
   path: string,
   method = "GET",
   body?: unknown,
@@ -43,12 +44,13 @@ async function request(
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
   };
+  if (body instanceof FormData) delete headers["Content-Type"];
   if (old) headers.Authorization = "Bearer " + old.access_token;
   const response = await fetch("/api/v1" + path, {
     method,
     signal,
     headers,
-    body: JSON.stringify(body),
+    body: body instanceof FormData ? body : JSON.stringify(body),
   });
   if (response.ok) return response;
   if (

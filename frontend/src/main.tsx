@@ -1,3 +1,4 @@
+import { Library } from "./Library";
 import { useEffect, useState, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -180,6 +181,7 @@ function App({ name }: { name: string }) {
         </header>
         <article>
           <div className="inner">
+            <Library policies={policies} reload={load} />
             {!messages.length && (
               <>
                 <small>CANADA / SAMPLE POLICIES</small>
