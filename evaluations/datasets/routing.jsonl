@@ -1,0 +1,10 @@
+{"question": "hello", "route": "greeting"}
+{"question": "thanks", "route": "thanks"}
+{"question": "bye", "route": "goodbye"}
+{"question": "hi", "route": "greeting"}
+{"question": "thank you", "route": "thanks"}
+{"question": "Compare plans", "route": null}
+{"question": "How much?", "route": null}
+{"question": "What is a premium?", "route": null}
+{"question": "Track my claim", "route": null}
+{"question": "Speak to a person", "route": null}

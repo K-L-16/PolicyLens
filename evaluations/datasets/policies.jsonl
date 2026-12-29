@@ -1,0 +1,85 @@
+{"id": "Maple-1", "split": "dev", "kind": "fact", "documents": ["Maple"], "question": "What is the annual dental benefit limit?", "previous": "", "gold": ["Maple:1"]}
+{"id": "Maple-2", "split": "dev", "kind": "fact", "documents": ["Maple"], "question": "How much is the yearly deductible?", "previous": "", "gold": ["Maple:4"]}
+{"id": "Maple-3", "split": "dev", "kind": "semantic", "documents": ["Maple"], "question": "How much do they pay for a cavity filling?", "previous": "", "gold": ["Maple:2"]}
+{"id": "Maple-4", "split": "dev", "kind": "semantic", "documents": ["Maple"], "question": "What is the deadline for filing a reimbursement request?", "previous": "", "gold": ["Maple:5"]}
+{"id": "Maple-5", "split": "dev", "kind": "multi", "documents": ["Maple"], "question": "Compare reimbursement for fillings and crowns.", "previous": "", "gold": ["Maple:2", "Maple:3"]}
+{"id": "Maple-6", "split": "dev", "kind": "multi", "documents": ["Maple"], "question": "What paperwork and submission deadline apply to claims?", "previous": "", "gold": ["Maple:5", "Maple:10"]}
+{"id": "Maple-7", "split": "dev", "kind": "comparison", "documents": ["Maple", "Pine"], "question": "Compare the vision care allowances.", "previous": "", "gold": ["Maple:6", "Pine:6"]}
+{"id": "Maple-8", "split": "dev", "kind": "comparison", "documents": ["Maple", "Pine"], "question": "Which plans cover orthodontics?", "previous": "", "gold": ["Maple:8", "Pine:8"]}
+{"id": "Maple-9", "split": "dev", "kind": "followup", "documents": ["Maple"], "question": "What about the waiting period?", "previous": "Do I have major dental benefits?", "gold": ["Maple:7"]}
+{"id": "Maple-10", "split": "dev", "kind": "unknown", "documents": ["Maple"], "question": "Does this policy cover LASIK surgery?", "previous": "", "gold": []}
+{"id": "Maple-11", "split": "dev", "kind": "followup", "documents": ["Maple"], "question": "How much is the annual maximum?", "previous": "Is physiotherapy included?", "gold": ["Maple:11"]}
+{"id": "Pine-12", "split": "dev", "kind": "fact", "documents": ["Pine"], "question": "What is the annual dental benefit limit?", "previous": "", "gold": ["Pine:1"]}
+{"id": "Pine-13", "split": "dev", "kind": "fact", "documents": ["Pine"], "question": "How much is the yearly deductible?", "previous": "", "gold": ["Pine:4"]}
+{"id": "Pine-14", "split": "dev", "kind": "semantic", "documents": ["Pine"], "question": "How much do they pay for a cavity filling?", "previous": "", "gold": ["Pine:2"]}
+{"id": "Pine-15", "split": "dev", "kind": "semantic", "documents": ["Pine"], "question": "What is the deadline for filing a reimbursement request?", "previous": "", "gold": ["Pine:5"]}
+{"id": "Pine-16", "split": "dev", "kind": "multi", "documents": ["Pine"], "question": "Compare reimbursement for fillings and crowns.", "previous": "", "gold": ["Pine:2", "Pine:3"]}
+{"id": "Pine-17", "split": "dev", "kind": "multi", "documents": ["Pine"], "question": "What paperwork and submission deadline apply to claims?", "previous": "", "gold": ["Pine:5", "Pine:10"]}
+{"id": "Pine-18", "split": "dev", "kind": "comparison", "documents": ["Pine", "Maple"], "question": "Compare the vision care allowances.", "previous": "", "gold": ["Pine:6", "Maple:6"]}
+{"id": "Pine-19", "split": "dev", "kind": "comparison", "documents": ["Pine", "Maple"], "question": "Which plans cover orthodontics?", "previous": "", "gold": ["Pine:8", "Maple:8"]}
+{"id": "Pine-20", "split": "dev", "kind": "followup", "documents": ["Pine"], "question": "What about the waiting period?", "previous": "Do I have major dental benefits?", "gold": ["Pine:7"]}
+{"id": "Pine-21", "split": "dev", "kind": "unknown", "documents": ["Pine"], "question": "Does this policy cover LASIK surgery?", "previous": "", "gold": []}
+{"id": "Spruce-22", "split": "dev", "kind": "fact", "documents": ["Spruce"], "question": "What is the annual dental benefit limit?", "previous": "", "gold": ["Spruce:1"]}
+{"id": "Spruce-23", "split": "dev", "kind": "fact", "documents": ["Spruce"], "question": "How much is the yearly deductible?", "previous": "", "gold": ["Spruce:4"]}
+{"id": "Spruce-24", "split": "dev", "kind": "semantic", "documents": ["Spruce"], "question": "How much do they pay for a cavity filling?", "previous": "", "gold": ["Spruce:2"]}
+{"id": "Spruce-25", "split": "dev", "kind": "semantic", "documents": ["Spruce"], "question": "What is the deadline for filing a reimbursement request?", "previous": "", "gold": ["Spruce:5"]}
+{"id": "Spruce-26", "split": "dev", "kind": "multi", "documents": ["Spruce"], "question": "Compare reimbursement for fillings and crowns.", "previous": "", "gold": ["Spruce:2", "Spruce:3"]}
+{"id": "Spruce-27", "split": "dev", "kind": "multi", "documents": ["Spruce"], "question": "What paperwork and submission deadline apply to claims?", "previous": "", "gold": ["Spruce:5", "Spruce:10"]}
+{"id": "Spruce-28", "split": "dev", "kind": "comparison", "documents": ["Spruce", "Birch"], "question": "Compare the vision care allowances.", "previous": "", "gold": ["Spruce:6", "Birch:6"]}
+{"id": "Spruce-29", "split": "dev", "kind": "comparison", "documents": ["Spruce", "Birch"], "question": "Which plans cover orthodontics?", "previous": "", "gold": ["Spruce:8", "Birch:8"]}
+{"id": "Spruce-30", "split": "dev", "kind": "followup", "documents": ["Spruce"], "question": "What about the waiting period?", "previous": "Do I have major dental benefits?", "gold": ["Spruce:7"]}
+{"id": "Spruce-31", "split": "dev", "kind": "unknown", "documents": ["Spruce"], "question": "Does this policy cover LASIK surgery?", "previous": "", "gold": []}
+{"id": "Spruce-32", "split": "dev", "kind": "followup", "documents": ["Spruce"], "question": "How much is the annual maximum?", "previous": "Is physiotherapy included?", "gold": ["Spruce:11"]}
+{"id": "Birch-33", "split": "dev", "kind": "fact", "documents": ["Birch"], "question": "What is the annual dental benefit limit?", "previous": "", "gold": ["Birch:1"]}
+{"id": "Birch-34", "split": "dev", "kind": "fact", "documents": ["Birch"], "question": "How much is the yearly deductible?", "previous": "", "gold": ["Birch:4"]}
+{"id": "Birch-35", "split": "dev", "kind": "semantic", "documents": ["Birch"], "question": "How much do they pay for a cavity filling?", "previous": "", "gold": ["Birch:2"]}
+{"id": "Birch-36", "split": "dev", "kind": "semantic", "documents": ["Birch"], "question": "What is the deadline for filing a reimbursement request?", "previous": "", "gold": ["Birch:5"]}
+{"id": "Birch-37", "split": "dev", "kind": "multi", "documents": ["Birch"], "question": "Compare reimbursement for fillings and crowns.", "previous": "", "gold": ["Birch:2", "Birch:3"]}
+{"id": "Birch-38", "split": "dev", "kind": "multi", "documents": ["Birch"], "question": "What paperwork and submission deadline apply to claims?", "previous": "", "gold": ["Birch:5", "Birch:10"]}
+{"id": "Birch-39", "split": "dev", "kind": "comparison", "documents": ["Birch", "Spruce"], "question": "Compare the vision care allowances.", "previous": "", "gold": ["Birch:6", "Spruce:6"]}
+{"id": "Birch-40", "split": "dev", "kind": "comparison", "documents": ["Birch", "Spruce"], "question": "Which plans cover orthodontics?", "previous": "", "gold": ["Birch:8", "Spruce:8"]}
+{"id": "Birch-41", "split": "dev", "kind": "followup", "documents": ["Birch"], "question": "What about the waiting period?", "previous": "Do I have major dental benefits?", "gold": ["Birch:7"]}
+{"id": "Birch-42", "split": "dev", "kind": "unknown", "documents": ["Birch"], "question": "Does this policy cover LASIK surgery?", "previous": "", "gold": []}
+{"id": "Aspen-43", "split": "dev", "kind": "fact", "documents": ["Aspen"], "question": "What is the annual dental benefit limit?", "previous": "", "gold": ["Aspen:1"]}
+{"id": "Aspen-44", "split": "dev", "kind": "fact", "documents": ["Aspen"], "question": "How much is the yearly deductible?", "previous": "", "gold": ["Aspen:4"]}
+{"id": "Aspen-45", "split": "dev", "kind": "semantic", "documents": ["Aspen"], "question": "How much do they pay for a cavity filling?", "previous": "", "gold": ["Aspen:2"]}
+{"id": "Aspen-46", "split": "dev", "kind": "semantic", "documents": ["Aspen"], "question": "What is the deadline for filing a reimbursement request?", "previous": "", "gold": ["Aspen:5"]}
+{"id": "Aspen-47", "split": "dev", "kind": "multi", "documents": ["Aspen"], "question": "Compare reimbursement for fillings and crowns.", "previous": "", "gold": ["Aspen:2", "Aspen:3"]}
+{"id": "Aspen-48", "split": "dev", "kind": "multi", "documents": ["Aspen"], "question": "What paperwork and submission deadline apply to claims?", "previous": "", "gold": ["Aspen:5", "Aspen:10"]}
+{"id": "Aspen-49", "split": "dev", "kind": "comparison", "documents": ["Aspen", "Cedar"], "question": "Compare the vision care allowances.", "previous": "", "gold": ["Aspen:6", "Cedar:6"]}
+{"id": "Aspen-50", "split": "dev", "kind": "comparison", "documents": ["Aspen", "Cedar"], "question": "Which plans cover orthodontics?", "previous": "", "gold": ["Aspen:8", "Cedar:8"]}
+{"id": "Aspen-51", "split": "dev", "kind": "followup", "documents": ["Aspen"], "question": "What about the waiting period?", "previous": "Do I have major dental benefits?", "gold": ["Aspen:7"]}
+{"id": "Aspen-52", "split": "dev", "kind": "unknown", "documents": ["Aspen"], "question": "Does this policy cover LASIK surgery?", "previous": "", "gold": []}
+{"id": "Aspen-53", "split": "dev", "kind": "followup", "documents": ["Aspen"], "question": "How much is the annual maximum?", "previous": "Is physiotherapy included?", "gold": ["Aspen:11"]}
+{"id": "Cedar-54", "split": "dev", "kind": "fact", "documents": ["Cedar"], "question": "What is the annual dental benefit limit?", "previous": "", "gold": ["Cedar:1"]}
+{"id": "Cedar-55", "split": "dev", "kind": "fact", "documents": ["Cedar"], "question": "How much is the yearly deductible?", "previous": "", "gold": ["Cedar:4"]}
+{"id": "Cedar-56", "split": "dev", "kind": "semantic", "documents": ["Cedar"], "question": "How much do they pay for a cavity filling?", "previous": "", "gold": ["Cedar:2"]}
+{"id": "Cedar-57", "split": "dev", "kind": "semantic", "documents": ["Cedar"], "question": "What is the deadline for filing a reimbursement request?", "previous": "", "gold": ["Cedar:5"]}
+{"id": "Cedar-58", "split": "dev", "kind": "multi", "documents": ["Cedar"], "question": "Compare reimbursement for fillings and crowns.", "previous": "", "gold": ["Cedar:2", "Cedar:3"]}
+{"id": "Cedar-59", "split": "dev", "kind": "multi", "documents": ["Cedar"], "question": "What paperwork and submission deadline apply to claims?", "previous": "", "gold": ["Cedar:5", "Cedar:10"]}
+{"id": "Cedar-60", "split": "dev", "kind": "comparison", "documents": ["Cedar", "Aspen"], "question": "Compare the vision care allowances.", "previous": "", "gold": ["Cedar:6", "Aspen:6"]}
+{"id": "Cedar-61", "split": "dev", "kind": "comparison", "documents": ["Cedar", "Aspen"], "question": "Which plans cover orthodontics?", "previous": "", "gold": ["Cedar:8", "Aspen:8"]}
+{"id": "Cedar-62", "split": "dev", "kind": "followup", "documents": ["Cedar"], "question": "What about the waiting period?", "previous": "Do I have major dental benefits?", "gold": ["Cedar:7"]}
+{"id": "Cedar-63", "split": "dev", "kind": "unknown", "documents": ["Cedar"], "question": "Does this policy cover LASIK surgery?", "previous": "", "gold": []}
+{"id": "Oak-64", "split": "test", "kind": "fact", "documents": ["Oak"], "question": "What is the annual dental benefit limit?", "previous": "", "gold": ["Oak:1"]}
+{"id": "Oak-65", "split": "test", "kind": "fact", "documents": ["Oak"], "question": "How much is the yearly deductible?", "previous": "", "gold": ["Oak:4"]}
+{"id": "Oak-66", "split": "test", "kind": "semantic", "documents": ["Oak"], "question": "How much do they pay for a cavity filling?", "previous": "", "gold": ["Oak:2"]}
+{"id": "Oak-67", "split": "test", "kind": "semantic", "documents": ["Oak"], "question": "What is the deadline for filing a reimbursement request?", "previous": "", "gold": ["Oak:5"]}
+{"id": "Oak-68", "split": "test", "kind": "multi", "documents": ["Oak"], "question": "Compare reimbursement for fillings and crowns.", "previous": "", "gold": ["Oak:2", "Oak:3"]}
+{"id": "Oak-69", "split": "test", "kind": "multi", "documents": ["Oak"], "question": "What paperwork and submission deadline apply to claims?", "previous": "", "gold": ["Oak:5", "Oak:10"]}
+{"id": "Oak-70", "split": "test", "kind": "comparison", "documents": ["Oak", "Willow"], "question": "Compare the vision care allowances.", "previous": "", "gold": ["Oak:6", "Willow:6"]}
+{"id": "Oak-71", "split": "test", "kind": "comparison", "documents": ["Oak", "Willow"], "question": "Which plans cover orthodontics?", "previous": "", "gold": ["Oak:8", "Willow:8"]}
+{"id": "Oak-72", "split": "test", "kind": "followup", "documents": ["Oak"], "question": "What about the waiting period?", "previous": "Do I have major dental benefits?", "gold": ["Oak:7"]}
+{"id": "Oak-73", "split": "test", "kind": "unknown", "documents": ["Oak"], "question": "Does this policy cover LASIK surgery?", "previous": "", "gold": []}
+{"id": "Oak-74", "split": "test", "kind": "followup", "documents": ["Oak"], "question": "How much is the annual maximum?", "previous": "Is physiotherapy included?", "gold": ["Oak:11"]}
+{"id": "Willow-75", "split": "test", "kind": "fact", "documents": ["Willow"], "question": "What is the annual dental benefit limit?", "previous": "", "gold": ["Willow:1"]}
+{"id": "Willow-76", "split": "test", "kind": "fact", "documents": ["Willow"], "question": "How much is the yearly deductible?", "previous": "", "gold": ["Willow:4"]}
+{"id": "Willow-77", "split": "test", "kind": "semantic", "documents": ["Willow"], "question": "How much do they pay for a cavity filling?", "previous": "", "gold": ["Willow:2"]}
+{"id": "Willow-78", "split": "test", "kind": "semantic", "documents": ["Willow"], "question": "What is the deadline for filing a reimbursement request?", "previous": "", "gold": ["Willow:5"]}
+{"id": "Willow-79", "split": "test", "kind": "multi", "documents": ["Willow"], "question": "Compare reimbursement for fillings and crowns.", "previous": "", "gold": ["Willow:2", "Willow:3"]}
+{"id": "Willow-80", "split": "test", "kind": "multi", "documents": ["Willow"], "question": "What paperwork and submission deadline apply to claims?", "previous": "", "gold": ["Willow:5", "Willow:10"]}
+{"id": "Willow-81", "split": "test", "kind": "comparison", "documents": ["Willow", "Oak"], "question": "Compare the vision care allowances.", "previous": "", "gold": ["Willow:6", "Oak:6"]}
+{"id": "Willow-82", "split": "test", "kind": "comparison", "documents": ["Willow", "Oak"], "question": "Which plans cover orthodontics?", "previous": "", "gold": ["Willow:8", "Oak:8"]}
+{"id": "Willow-83", "split": "test", "kind": "followup", "documents": ["Willow"], "question": "What about the waiting period?", "previous": "Do I have major dental benefits?", "gold": ["Willow:7"]}
+{"id": "Willow-84", "split": "test", "kind": "unknown", "documents": ["Willow"], "question": "Does this policy cover LASIK surgery?", "previous": "", "gold": []}
+{"id": "Willow-85", "split": "test", "kind": "unknown", "documents": ["Willow"], "question": "Is there a smoking cessation program?", "previous": "", "gold": []}
