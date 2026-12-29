@@ -1,34 +1,88 @@
+import asyncio
+from fastapi import HTTPException
 from fastapi.sse import ServerSentEvent
-from langchain_core.messages import AIMessage, HumanMessage
+from langchain_core.messages import HumanMessage, AIMessage
 from langgraph.graph.state import CompiledStateGraph
+from langgraph.types import Command
 from sqlalchemy.ext.asyncio import AsyncSession
-
 from app.modules.chat.schema import ChatRequest
 from app.modules.chat_thread.exceptions import ChatThreadNotFound
 from app.modules.chat_thread.repository import ChatThreadRepository
+
+
+def config(key):
+    return {"configurable": {"thread_id": str(key)}, "recursion_limit": 24}
+
+
+def pending(snapshot):
+    return next((i.value for t in snapshot.tasks for i in t.interrupts), None)
 
 
 class ChatService:
     def __init__(self, session: AsyncSession, agent: CompiledStateGraph):
         self.agent = agent
         self.repository = ChatThreadRepository(session)
+        self.context = None
 
-    async def require_owner(self, request: ChatRequest, user_id: int):
+    async def require_owner(self, request, user_id):
         async with self.repository.session.begin():
             if not await self.repository.required_owner(user_id, request.thread_id):
                 raise ChatThreadNotFound()
 
+    async def review(self, key):
+        return pending(await self.agent.aget_state(config(key)))
+
+    async def resume(self, decision):
+        key = decision.thread_id
+        item = await self.review(key)
+        if not item or item["action_id"] != str(decision.action_id):
+            raise HTTPException(409, "No matching pending approval")
+        async with asyncio.timeout(30):
+            result = await self.agent.ainvoke(
+                Command(resume=decision.model_dump(mode="json")),
+                config(key),
+                context=self.context,
+            )
+        return {"message": result["messages"][-1].text}
+
     async def chat_stream(self, request: ChatRequest):
-        config = {"configurable": {"thread_id": str(request.thread_id)}}
-        async for message, metadata in self.agent.astream(
-            {"messages": [HumanMessage(request.message)]},
-            config,
-            stream_mode="messages",
-        ):
-            if (
-                isinstance(message, AIMessage)
-                and message.text
-                and not message.tool_calls
-            ):
-                yield ServerSentEvent(data=message.text, event="message")
+        graph_input = dict(
+            messages=[HumanMessage(request.message)],
+            document_ids=list(map(str, request.document_ids)),
+            draft_requested=request.draft_requested,
+        )
+        kwargs = {"context": self.context} if self.context else {}
+        try:
+            async with asyncio.timeout(90):
+                async for message, metadata in self.agent.astream(
+                    graph_input,
+                    config(request.thread_id),
+                    stream_mode="messages",
+                    **kwargs,
+                ):
+                    if metadata.get("langgraph_node") in {
+                        "supervisor",
+                        "research",
+                        "compact",
+                        "specialist_comparison",
+                        "specialist_recommendation",
+                        "specialist_claim",
+                    }:
+                        continue
+                    if (
+                        isinstance(message, AIMessage)
+                        and message.text
+                        and not message.tool_calls
+                    ):
+                        yield ServerSentEvent(data=message.text, event="message")
+                if self.context:
+                    item = await self.review(request.thread_id)
+                    if item:
+                        yield ServerSentEvent(data=item, event="approval")
+        except Exception:
+            yield ServerSentEvent(
+                data="Workflow interrupted. Reload the conversation before retrying.",
+                event="error",
+            )
+            return
         yield ServerSentEvent(data="END", event="done")

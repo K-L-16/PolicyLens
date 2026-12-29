@@ -236,4 +236,20 @@ def attach(builder, model):
         builder.add_node("specialist_" + name, worker(model, name))
         builder.add_edge("specialist_" + name, "finalize")
     builder.add_node("finalize", finalize)
-    builder.add_edge("finalize", END)
+    from .approval import prepare, review, save
+
+    builder.add_node("prepare", prepare)
+    builder.add_node("review", review)
+    builder.add_node("save", save)
+    builder.add_conditional_edges(
+        "finalize",
+        lambda s: (
+            "prepare"
+            if s.get("draft_requested")
+            and s.get("reports", {}).get("claim", {}).get("sources")
+            else END
+        ),
+    )
+    builder.add_edge("prepare", "review")
+    builder.add_edge("review", "save")
+    builder.add_edge("save", END)
