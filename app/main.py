@@ -80,6 +80,14 @@ async def lifespan(app: FastAPI):
         # 4. 初始化 Cohere Reranker
         reranker = CohereReranker()
         app.state.library_ranker = reranker
+        from langchain.chat_models import init_chat_model
+
+        app.state.library_model = init_chat_model(
+            settings.llm.chat_model,
+            api_key=settings.llm.api_key,
+            timeout=45,
+            max_retries=1,
+        )
 
         stack.push_async_callback(reranker.close)
 

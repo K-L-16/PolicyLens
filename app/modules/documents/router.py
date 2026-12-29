@@ -193,3 +193,14 @@ async def remove(key: UUID, request: Request, u=Depends(principal)):
         for item in items:
             await asyncio.to_thread(request.app.state.files.remove, item.id)
         await db.execute(text("DELETE FROM documents WHERE id=:key"), dict(key=key))
+
+
+from .search import Question, analyze
+from app.infra.security import limit
+
+
+@router.post("/library/analyze")
+async def research(q: Question, request: Request, u=Depends(principal)):
+    state = request.app.state
+    await limit(state.redis, f"chat:{u['id']}", state.security.chat_per_minute)
+    return await analyze(state, q, u)
