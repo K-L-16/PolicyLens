@@ -1,3 +1,4 @@
+from app.agents.evidence import supported
 import asyncio
 import json
 import re
@@ -190,6 +191,7 @@ def verify(v, sources, answer, degraded):
             and not unsafe(finding.summary)
             and finding.quote.strip()
             and finding.quote in source["text"]
+            and supported(finding.summary, [finding.quote])
         ):
             items.append(
                 dict(summary=finding.summary, quote=finding.quote, page=source["page"])

@@ -315,7 +315,7 @@ export function Library({
               {r.filename} · v{r.version}
             </strong>
             {r.degraded && (
-              <small>Reranking unavailable · review sources</small>
+              <small>Retrieval degraded · review sources</small>
             )}
             {!r.findings.length && <p>Insufficient verified evidence.</p>}
             {r.findings.map((f, i) => (
