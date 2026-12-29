@@ -1,3 +1,4 @@
+from app.modules.documents.router import router as library_router
 import logging
 from contextlib import AsyncExitStack, asynccontextmanager
 
@@ -109,7 +110,13 @@ app = FastAPI(
 
 # 注册产品路由
 
-for router in (auth_router, product_router, chat_thread_router, chat_router):
+for router in (
+    library_router,
+    auth_router,
+    product_router,
+    chat_thread_router,
+    chat_router,
+):
     app.include_router(router)
 
 
