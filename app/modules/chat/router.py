@@ -1,4 +1,4 @@
-from contextlib import asynccontextmanager
+from app.infra.conversation import exclusive
 from typing import Annotated
 from uuid import UUID
 
@@ -16,20 +16,6 @@ from ...infra.database import AsyncSessionFactory, get_session
 from .service import ChatService
 
 router = APIRouter(prefix="/api/v1/chat", tags=["Chat"])
-
-
-@asynccontextmanager
-async def exclusive(request, key):
-    lock = cache(request).lock(
-        f"graph:{key}", timeout=120, blocking=False, thread_local=False
-    )
-    if not await lock.acquire():
-        raise HTTPException(409, "Conversation busy")
-    try:
-        yield
-    finally:
-        if await lock.owned():
-            await lock.release()
 
 
 async def authorized(request, http_request, user_id, session):
@@ -68,6 +54,7 @@ async def locked(
     service: ChatService = Depends(get_chat_service),
 ):
     async with exclusive(http_request, request.thread_id):
+        await service.require_owner(request, service.context["user"]["id"])
         if await service.review(request.thread_id):
             raise HTTPException(409, "Review the pending draft first")
         yield service

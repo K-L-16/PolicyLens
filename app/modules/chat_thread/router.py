@@ -1,3 +1,4 @@
+from app.infra.conversation import exclusive
 from typing import Annotated
 from uuid import UUID
 
@@ -66,11 +67,13 @@ async def get_chat_history(
     status_code=status.HTTP_204_NO_CONTENT,
 )
 async def delete_chat_thread(
+    request: Request,
     thread_id: UUID,
     user_id: Annotated[int, Depends(current_id)],
     service: ChatThreadService = Depends(get_service),
 ) -> Response:
     """Delete conversation"""
 
-    await service.remove(user_id, thread_id)
+    async with exclusive(request, thread_id):
+        await service.remove(user_id, thread_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)

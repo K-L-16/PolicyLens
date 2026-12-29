@@ -38,12 +38,19 @@ async def save(state: WorkflowState, runtime: Runtime):
         raise HTTPException(403, "Approval owner mismatch")
     message = "Draft cancelled."
     if state["approved"]:
-        await check_versions(state, ctx["user"])
         async with AsyncSessionFactory.begin() as db:
-            await db.execute(
+            from app.modules.documents.service import lock
+
+            for key in sorted(state["document_ids"]):
+                await lock(db, UUID(key))
+            await check_versions(state, ctx["user"])
+            saved = await db.execute(
                 text("""INSERT INTO claim_drafts(action_id,thread_id,user_id,body)
              SELECT :action,id,user_id,:body FROM chat_threads WHERE id=:thread AND user_id=:uid
-             ON CONFLICT(action_id) DO NOTHING"""),
+             ON CONFLICT(action_id) DO UPDATE SET body=claim_drafts.body
+             WHERE claim_drafts.thread_id=excluded.thread_id
+               AND claim_drafts.user_id=excluded.user_id
+               AND claim_drafts.body=excluded.body RETURNING action_id"""),
                 dict(
                     action=UUID(state["action_id"]),
                     thread=UUID(ctx["thread"]),
@@ -51,5 +58,7 @@ async def save(state: WorkflowState, runtime: Runtime):
                     body=state["reports"]["claim"]["text"],
                 ),
             )
+            if saved.scalar_one_or_none() is None:
+                raise HTTPException(409, "Draft could not be saved")
         message = "Local claim preparation draft saved. Nothing was sent to an insurer."
     return {"messages": [AIMessage(message)], "draft_requested": False}
