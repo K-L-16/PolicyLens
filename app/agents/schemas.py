@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field
 
 Intent = Literal[
     "chitchat",
-    "recommendation_plan",
+    "insurance_advisor",
     "claim",
     "supervisor",
     "human_handoff",

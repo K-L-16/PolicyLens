@@ -6,13 +6,11 @@ from langgraph.graph import StateGraph
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.types import Command
 
-from app.rag.retriever import ParentChunkRetriever
-
 from .chitchat import init_chitchat_agent
-from .context import bounded_advisor, compact
-from .insurance_advisor import init_insurance_advisor
+from .context import compact
+from .insurance_advisor import advise
 from .intent_router import IntentRouter
-from .schemas import Intent, WorkflowState
+from .schemas import WorkflowState
 from .supervisor import attach
 
 
@@ -34,12 +32,21 @@ def find_previous_ai_message(
     return ""
 
 
-def create_route_node(router: IntentRouter, supervised=False):
+def create_route_node(router: IntentRouter):
     """创建路由节点，通过闭包持有 IntentRouter。"""
 
     async def route_node(
         state: WorkflowState,
-    ) -> Command[Intent | Literal["__end__"]]:
+    ) -> Command[
+        Literal[
+            "insurance_advisor",
+            "supervisor",
+            "chitchat",
+            "human_handoff",
+            "fallback",
+            "__end__",
+        ]
+    ]:
 
         previous_workflow = state.get("active_workflow", "")
 
@@ -54,10 +61,10 @@ def create_route_node(router: IntentRouter, supervised=False):
             f"Previous answer: {previous_ai_message[:600]}"
         )
 
-        if supervised and (state.get("document_ids") or state.get("draft_requested")):
+        if state.get("document_ids") or state.get("draft_requested"):
             return Command(
                 update={
-                    "active_workflow": "recommendation_plan",
+                    "active_workflow": "supervisor",
                     "previous_workflow": previous_workflow,
                 },
                 goto="supervisor",
@@ -83,23 +90,11 @@ def create_route_node(router: IntentRouter, supervised=False):
                 "previous_workflow": previous_workflow,
             },
             goto="supervisor"
-            if supervised and result.intent in {"claim", "supervisor"}
+            if result.intent in {"claim", "supervisor"}
             else result.intent,
         )
 
     return route_node
-
-
-def claim_node(state: WorkflowState):
-    """理赔工作流，目前暂未实现。"""
-
-    return {
-        "messages": [
-            AIMessage(
-                content="Claim submission is unavailable. Contact your insurer directly."
-            )
-        ]
-    }
 
 
 def human_handoff_node(state: WorkflowState):
@@ -126,20 +121,14 @@ def fallback_node(state: WorkflowState):
 
 async def init_insurance_agent(
     checkpointer,
-    retriever: ParentChunkRetriever,
-    model=None,
+    model,
 ) -> CompiledStateGraph:
 
     # 1. 初始化意图路由器
     router = IntentRouter()
 
     # 2. 初始化路由节点
-    route_node = create_route_node(router, model is not None)
-
-    # 3. 初始化保险顾问子智能体
-    insurance_advisor = init_insurance_advisor(
-        retriever=retriever,
-    )
+    route_node = create_route_node(router)
 
     # 4. 初始化闲聊子智能体
     chitchat_agent = init_chitchat_agent()
@@ -151,16 +140,14 @@ async def init_insurance_agent(
     builder.add_node("route", route_node)
 
     builder.add_node(
-        "recommendation_plan",
-        bounded_advisor(insurance_advisor),
+        "insurance_advisor",
+        advise,
     )
 
     builder.add_node(
         "chitchat",
         chitchat_agent,
     )
-
-    builder.add_node("claim", claim_node)
 
     builder.add_node(
         "human_handoff",
@@ -174,14 +161,12 @@ async def init_insurance_agent(
     builder.add_edge(START, "compact")
     builder.add_edge("compact", "route")
 
-    builder.add_edge("recommendation_plan", END)
+    builder.add_edge("insurance_advisor", END)
     builder.add_edge("chitchat", END)
-    builder.add_edge("claim", END)
     builder.add_edge("human_handoff", END)
     builder.add_edge("fallback", END)
 
-    if model is not None:
-        attach(builder, model)
+    attach(builder, model)
     # 8. 编译主图并绑定 Checkpointer
     return builder.compile(
         checkpointer=checkpointer,

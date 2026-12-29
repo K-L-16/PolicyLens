@@ -1,19 +1,23 @@
-from .evidence import report
-
 """Bounded plan: one research barrier, up to three peers, one finalizer."""
 
 import json
 from typing import Literal
+from uuid import UUID
 
 from langchain_core.messages import AIMessage, HumanMessage
 from langgraph.graph import END
+from langgraph.runtime import Runtime
 from pydantic import BaseModel, Field
 
+from app.infra.database import AsyncSessionFactory
 from app.infra.guard import unsafe
 from app.infra.retry import read_retry
 from app.infra.telemetry import observed
+from app.modules.documents.search import Question, analyze, versions
+from app.modules.product.service import ProductService
 
 from .context import user_window
+from .evidence import report
 from .schemas import WorkflowState
 
 
@@ -69,15 +73,6 @@ def supervisor(model):
 
 def dispatch(state):
     return ["specialist_" + n for n in state["tasks"]] or ["finalize"]
-
-
-from uuid import UUID
-
-from langgraph.runtime import Runtime
-
-from app.infra.database import AsyncSessionFactory
-from app.modules.documents.search import Question, analyze, versions
-from app.modules.product.service import ProductService
 
 
 class ReportOutput(BaseModel):
@@ -190,9 +185,9 @@ def worker(model, name):
     return run
 
 
-async def check_versions(state, user):
+async def check_versions(state, user, db=None):
     if state["document_ids"]:
-        current = await versions([UUID(k) for k in state["document_ids"]], user)
+        current = await versions([UUID(k) for k in state["document_ids"]], user, db)
         if [str(v.version) for v in current] != state["selected_versions"]:
             raise ValueError("Document version changed")
 

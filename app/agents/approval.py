@@ -43,7 +43,7 @@ async def save(state: WorkflowState, runtime: Runtime):
 
             for key in sorted(state["document_ids"]):
                 await lock(db, UUID(key))
-            await check_versions(state, ctx["user"])
+            await check_versions(state, ctx["user"], db)
             saved = await db.execute(
                 text("""INSERT INTO claim_drafts(action_id,thread_id,user_id,body)
              SELECT :action,id,user_id,:body FROM chat_threads WHERE id=:thread AND user_id=:uid

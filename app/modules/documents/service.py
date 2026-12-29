@@ -10,9 +10,30 @@ from langchain_text_splitters import RecursiveCharacterTextSplitter
 from pypdf import PdfReader
 from sqlalchemy import text
 
+from app.core.config import settings
 from app.infra.database import AsyncSessionFactory
 
 logger = logging.getLogger(__name__)
+
+
+def docling_pages(data, count):
+    from docling.datamodel.accelerator_options import AcceleratorOptions
+    from docling.datamodel.base_models import DocumentStream, InputFormat
+    from docling.datamodel.pipeline_options import PdfPipelineOptions
+    from docling.document_converter import DocumentConverter, PdfFormatOption
+
+    options = PdfPipelineOptions(
+        do_ocr=False,
+        accelerator_options=AcceleratorOptions(
+            num_threads=settings.rag.docling_num_threads,
+            device=settings.rag.docling_device,
+        ),
+    )
+    converter = DocumentConverter(
+        format_options={InputFormat.PDF: PdfFormatOption(pipeline_options=options)}
+    )
+    result = converter.convert(DocumentStream(name="policy.pdf", stream=BytesIO(data)))
+    return [result.document.export_to_markdown(page_no=i) for i in range(1, count + 1)]
 
 
 def parse(data):
@@ -25,8 +46,13 @@ def parse(data):
         if pdf.is_encrypted or not 1 <= len(pdf.pages) <= 150:
             raise ValueError
         pages = []
-        for page in pdf.pages:
-            body = page.extract_text().strip()
+        raw = (
+            docling_pages(data, len(pdf.pages))
+            if settings.rag.pdf_parser == "docling"
+            else (page.extract_text() for page in pdf.pages)
+        )
+        for text_page in raw:
+            body = text_page.strip()
             if not body or len(body) > 40000 or "\x00" in body:
                 raise ValueError
             pages.append(body)

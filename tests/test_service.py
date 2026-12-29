@@ -10,7 +10,7 @@ for name in [
     "RERANKER_API_KEY",
     "APP_NAME",
 ]:
-    os.environ.setdefault(name,"offline")
+    os.environ.setdefault(name, "offline")
 from langchain_core.messages import AIMessage, HumanMessage
 from langgraph.checkpoint.memory import InMemorySaver
 
@@ -80,29 +80,20 @@ class Tests(unittest.IsolatedAsyncioTestCase):
 
 class Documents(unittest.IsolatedAsyncioTestCase):
     async def test_split(self):
-        from app.rag.pipeline import Product, RagPipeline
+        from app.modules.documents.service import split
 
-        parents, children = RagPipeline(MagicMock())._split_documents(
-            "# PDF page 2\n" + "Canadian dental benefits. " * 60,
-            Product(id=1, clause_name="test.pdf"),
-        )
+        parents, children = split(["Canadian dental benefits. " * 60], uuid4())
         self.assertGreater(len(children), 1)
-        self.assertEqual(parents[0].section_path, ["PDF page 2"])
-        self.assertTrue(
-            all(c.metadata["parent_id"] == str(parents[0].id) for c in children)
-        )
+        self.assertEqual(parents[0]["page"], 1)
+        self.assertTrue(all(c.metadata["section"] == 0 for c in children))
 
     async def test_html(self):
-        from pathlib import Path
-        from tempfile import TemporaryDirectory
+        from app.modules.documents.service import parse
+        from fastapi import HTTPException
 
-        from app.rag.pipeline import RagPipeline
-
-        with TemporaryDirectory() as folder:
-            path = Path(folder) / "invalid.pdf"
-            path.write_text("<html>challenge</html>")
-            with self.assertRaises(ValueError):
-                await RagPipeline(MagicMock())._parse_document(path)
+        with self.assertRaises(HTTPException) as error:
+            parse(b"<html>challenge</html>")
+        self.assertEqual(error.exception.status_code, 422)
 
     async def test_chat_access(self):
         from app.modules.chat.router import get_chat_service

@@ -45,7 +45,6 @@ async def lifespan(app: FastAPI):
         create_vector_store,
     )
     from app.rag.reranker import CohereReranker
-    from app.rag.retriever import ParentChunkRetriever
 
     async with AsyncExitStack() as stack:
         app.state.security = Security()
@@ -66,17 +65,11 @@ async def lifespan(app: FastAPI):
         checkpointer = await init_checkpointer()
 
         # 3. 初始化 Vector Store
-        vector_store = create_vector_store()
         from app.modules.documents.storage import files
 
         app.state.files = files()
-        app.state.library_store = create_vector_store("_documents")
+        app.state.library_store = create_vector_store()
         stack.push_async_callback(close_vector_store, app.state.library_store)
-
-        stack.push_async_callback(
-            close_vector_store,
-            vector_store,
-        )
 
         # 4. 初始化 Cohere Reranker
         reranker = CohereReranker()
@@ -92,16 +85,8 @@ async def lifespan(app: FastAPI):
 
         stack.push_async_callback(reranker.close)
 
-        # 5. 初始化 Retriever
-        retriever = ParentChunkRetriever(
-            vector_store=vector_store,
-            reranker=reranker,
-        )
-
-        # 6. 初始化 Agent，并保存到 app.state
         app.state.agent = await init_insurance_agent(
             checkpointer=checkpointer,
-            retriever=retriever,
             model=app.state.library_model,
         )
 

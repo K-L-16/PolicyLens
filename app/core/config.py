@@ -87,7 +87,7 @@ class LLMSettings(EnvSettings):
 
 
 class RAGSettings(EnvSettings):
-    pdf_parser: Literal["docling", "pypdf"] = "docling"
+    pdf_parser: Literal["docling", "pypdf"] = "pypdf"
     embedding_model: str = "text-embedding-3-small"
     embedding_base_url: str = "https://api.openai.com/v1"
     embedding_api_key: str = Field(min_length=1)

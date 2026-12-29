@@ -75,7 +75,7 @@ class Workflow(unittest.IsolatedAsyncioTestCase):
     async def exercise(self, saver, uid, approve):
         from app.modules.auth import one
 
-        graph = await init_insurance_agent(saver, AsyncMock(), Model())
+        graph = await init_insurance_agent(saver, Model())
         thread = uuid4()
         if approve:
             await one(
@@ -128,7 +128,7 @@ class Workflow(unittest.IsolatedAsyncioTestCase):
                     for e in events
                 )
             )
-            service.agent = await init_insurance_agent(saver, AsyncMock(), Model())
+            service.agent = await init_insurance_agent(saver, Model())
             item = await service.review(thread)
             decision = Decision(
                 thread_id=thread, action_id=item["action_id"], approved=approve

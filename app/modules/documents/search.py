@@ -1,4 +1,3 @@
-from app.agents.evidence import supported
 import asyncio
 import json
 import re
@@ -10,6 +9,7 @@ from cohere.core import ApiError
 from fastapi import HTTPException
 from pydantic import BaseModel, Field
 
+from app.agents.evidence import supported
 from app.core.config import EnvSettings
 from app.infra.database import AsyncSessionFactory
 from app.infra.guard import unsafe
@@ -48,7 +48,8 @@ async def plan(model, q):
                 "human",
                 json.dumps(dict(previous=q.previous_question, current=q.question)),
             ),
-        ]
+        ],
+        config={"tags": ["nostream"]},
     )
     return list(
         dict.fromkeys(
@@ -121,21 +122,23 @@ async def candidates(state, queries, build, threshold):
         ][:5], True
 
 
-async def versions(keys, u):
+async def versions(keys, u, db=None):
+    if db is None:
+        async with AsyncSessionFactory() as session:
+            return await versions(keys, u, session)
     if len(set(keys)) != len(keys):
         raise HTTPException(422, "Duplicate document")
     result = []
-    async with AsyncSessionFactory() as db:
-        for key in keys:
-            await authorize(db, key, u)
-            version = await row(
-                db,
-                "SELECT * FROM document_versions WHERE document_id=:key AND state='ready'",
-                key=key,
-            )
-            if not version:
-                raise HTTPException(409, "No ready version")
-            result.append(version)
+    for key in keys:
+        await authorize(db, key, u)
+        version = await row(
+            db,
+            "SELECT * FROM document_versions WHERE document_id=:key AND state='ready'",
+            key=key,
+        )
+        if not version:
+            raise HTTPException(409, "No ready version")
+        result.append(version)
     return result
 
 
@@ -207,7 +210,9 @@ def verify(v, sources, answer, degraded):
 
 @read_retry(48)
 async def extract_findings(model, messages):
-    return await model.with_structured_output(Findings).ainvoke(messages)
+    return await model.with_structured_output(Findings).ainvoke(
+        messages, config={"tags": ["nostream"]}
+    )
 
 
 @observed("analyze")

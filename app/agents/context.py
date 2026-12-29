@@ -19,12 +19,3 @@ def compact(state: WorkflowState):
         if isinstance(m, HumanMessage):
             entries.append(" ".join(m.text.split())[:160])
     return {"summary": " | ".join(filter(None, entries))[-800:], "summary_until": end}
-
-
-def bounded_advisor(agent):
-    async def advise(state: WorkflowState):
-        context = {"messages": [HumanMessage(q) for q in user_window(state)]}
-        result = await agent.ainvoke(context, config={"recursion_limit": 10})
-        return {"messages": [result["messages"][-1]]}
-
-    return advise
