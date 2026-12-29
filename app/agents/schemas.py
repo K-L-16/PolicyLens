@@ -7,6 +7,7 @@ Intent = Literal[
     "chitchat",
     "recommendation_plan",
     "claim",
+    "supervisor",
     "human_handoff",
     "fallback",
 ]

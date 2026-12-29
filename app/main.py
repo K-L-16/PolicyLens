@@ -101,6 +101,7 @@ async def lifespan(app: FastAPI):
         app.state.agent = await init_insurance_agent(
             checkpointer=checkpointer,
             retriever=retriever,
+            model=app.state.library_model,
         )
 
         logger.info("Service ready")

@@ -11,7 +11,8 @@ from app.rag.retriever import ParentChunkRetriever
 from .chitchat import init_chitchat_agent
 from .insurance_advisor import init_insurance_advisor
 from .intent_router import IntentRouter
-from .schemas import InsuranceAgentState, Intent
+from .schemas import WorkflowState, Intent
+from .supervisor import attach
 
 
 def find_previous_ai_message(
@@ -32,11 +33,11 @@ def find_previous_ai_message(
     return ""
 
 
-def create_route_node(router: IntentRouter):
+def create_route_node(router: IntentRouter, supervised=False):
     """创建路由节点，通过闭包持有 IntentRouter。"""
 
     async def route_node(
-        state: InsuranceAgentState,
+        state: WorkflowState,
     ) -> Command[Intent | Literal["__end__"]]:
 
         previous_workflow = state.get("active_workflow", "")
@@ -52,6 +53,14 @@ def create_route_node(router: IntentRouter):
             f"Previous answer: {previous_ai_message}"
         )
 
+        if supervised and (state.get("document_ids") or state.get("draft_requested")):
+            return Command(
+                update={
+                    "active_workflow": "recommendation_plan",
+                    "previous_workflow": previous_workflow,
+                },
+                goto="supervisor",
+            )
         # 异步调用意图路由器
         result = await router.route(query, context)
 
@@ -72,13 +81,15 @@ def create_route_node(router: IntentRouter):
                 "active_workflow": result.intent,
                 "previous_workflow": previous_workflow,
             },
-            goto=result.intent,
+            goto="supervisor"
+            if supervised and result.intent in {"claim", "supervisor"}
+            else result.intent,
         )
 
     return route_node
 
 
-def claim_node(state: InsuranceAgentState):
+def claim_node(state: WorkflowState):
     """理赔工作流，目前暂未实现。"""
 
     return {
@@ -90,7 +101,7 @@ def claim_node(state: InsuranceAgentState):
     }
 
 
-def human_handoff_node(state: InsuranceAgentState):
+def human_handoff_node(state: WorkflowState):
     """人工转接工作流，目前暂未实现。"""
 
     return {
@@ -102,7 +113,7 @@ def human_handoff_node(state: InsuranceAgentState):
     }
 
 
-def fallback_node(state: InsuranceAgentState):
+def fallback_node(state: WorkflowState):
     """无法识别用户意图时的兜底节点。"""
 
     return {
@@ -115,13 +126,14 @@ def fallback_node(state: InsuranceAgentState):
 async def init_insurance_agent(
     checkpointer,
     retriever: ParentChunkRetriever,
+    model=None,
 ) -> CompiledStateGraph:
 
     # 1. 初始化意图路由器
     router = IntentRouter()
 
     # 2. 初始化路由节点
-    route_node = create_route_node(router)
+    route_node = create_route_node(router, model is not None)
 
     # 3. 初始化保险顾问子智能体
     insurance_advisor = init_insurance_advisor(
@@ -132,7 +144,7 @@ async def init_insurance_agent(
     chitchat_agent = init_chitchat_agent()
 
     # 5. 创建主图
-    builder = StateGraph(InsuranceAgentState)
+    builder = StateGraph(WorkflowState)
 
     # 6. 注册节点
     builder.add_node("route", route_node)
@@ -165,6 +177,8 @@ async def init_insurance_agent(
     builder.add_edge("human_handoff", END)
     builder.add_edge("fallback", END)
 
+    if model is not None:
+        attach(builder, model)
     # 8. 编译主图并绑定 Checkpointer
     return builder.compile(
         checkpointer=checkpointer,
