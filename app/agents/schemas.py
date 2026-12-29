@@ -24,3 +24,32 @@ class InsuranceAgentState(MessagesState):
 
     previous_workflow: Intent
     active_workflow: Intent
+
+
+from typing import Annotated, TypedDict
+
+
+class Report(TypedDict):
+    text: str
+    sources: list[int]
+
+
+def merge_reports(old: dict[str, Report], new: dict[str, Report]) -> dict[str, Report]:
+    # Only the planner submits an empty mapping to start a new turn.
+    return {**old, **new} if new else {}
+
+
+class WorkflowState(InsuranceAgentState, total=False):
+    document_ids: list[str]
+    selected_versions: list[str]
+    tasks: list[str]
+    evidence: list[dict]
+    reports: Annotated[dict[str, Report], merge_reports]
+    summary: str
+    summary_until: int
+    action_id: str
+    approved: bool
+    draft_requested: bool
+    draft_owner: int
+    draft_thread: str
+    degraded: bool
