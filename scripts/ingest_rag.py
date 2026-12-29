@@ -36,6 +36,8 @@ async def main() -> None:
 
         # 4. Build knowledge base
         for product in products:
+            if not product.clause_name:
+                continue
             logger.info(f"Indexing: {product.name}")
 
             await pipeline.ingest(product)

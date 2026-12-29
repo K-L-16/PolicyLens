@@ -4,7 +4,7 @@ from langchain_openai import OpenAIEmbeddings
 from app.core.config import settings
 
 
-def create_vector_store() -> Milvus:
+def create_vector_store(suffix: str = "") -> Milvus:
 
     embeddings = OpenAIEmbeddings(
         model=settings.rag.embedding_model,
@@ -15,7 +15,7 @@ def create_vector_store() -> Milvus:
 
     return Milvus(
         embedding_function=embeddings,
-        collection_name=settings.rag.milvus_collection,
+        collection_name=settings.rag.milvus_collection + suffix,
         builtin_function=BM25BuiltInFunction(analyzer_params={"type": "english"}),
         vector_field=["dense", "sparse"],
         connection_args={"uri": settings.rag.url},

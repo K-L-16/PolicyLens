@@ -66,6 +66,11 @@ async def lifespan(app: FastAPI):
 
         # 3. 初始化 Vector Store
         vector_store = create_vector_store()
+        from app.modules.documents.storage import files
+
+        app.state.files = files()
+        app.state.library_store = create_vector_store("_documents")
+        stack.push_async_callback(close_vector_store, app.state.library_store)
 
         stack.push_async_callback(
             close_vector_store,
@@ -74,6 +79,7 @@ async def lifespan(app: FastAPI):
 
         # 4. 初始化 Cohere Reranker
         reranker = CohereReranker()
+        app.state.library_ranker = reranker
 
         stack.push_async_callback(reranker.close)
 
