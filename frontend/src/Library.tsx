@@ -18,10 +18,11 @@ type Result = {
 };
 
 export function Library({
-  onSelection,
+  selected, onSelection,
   policies,
   reload,
 }: {
+  selected: string[];
   onSelection: (ids: string[]) => void;
   policies: Policy[];
   reload: () => void;
@@ -31,11 +32,10 @@ export function Library({
     [busy, setBusy] = useState(false),
     [notice, setNotice] = useState("");
   const [target, setTarget] = useState(""),
-    [selected, select] = useState<string[]>([]),
     [question, write] = useState(""),
     [previous, remember] = useState(""),
     [results, report] = useState<Result[]>([]);
-  useEffect(() => onSelection(selected), [onSelection, selected]);
+  useEffect(() => { report([]); remember(""); }, [selected]);
   const [edit, setEdit] = useState("");
   async function list() {
     const [me, mine, common] = await Promise.all([
@@ -62,7 +62,7 @@ export function Library({
     run(list);
   }, []);
   function reset(keys: string[] = []) {
-    select(keys);
+    onSelection(keys);
     report([]);
     remember("");
   }

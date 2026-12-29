@@ -216,6 +216,7 @@ function App({ name }: { name: string }) {
           <div className="inner">
             <Library
               key={epoch}
+              selected={docs}
               onSelection={setDocs}
               policies={policies}
               reload={load}
@@ -252,16 +253,19 @@ function App({ name }: { name: string }) {
                 {chosen.length > 0 ? (
                   <button
                     className="primary"
-                    onClick={() =>
-                      suggest(
-                        (chosen.length === 2 ? "Compare" : "Explain") +
-                          " the coverage limits and exclusions for " +
-                          chosen
-                            .map((p) => p.name + " (ID " + p.id + ")")
-                            .join(" and ") +
-                          ". Cite the policy sections.",
-                      )
-                    }
+                    disabled={busy}
+                    onClick={() => run(async () => {
+                      const available = await api<{id:string;product_id:number|null;state:string}[]>("/public/documents");
+                      const keys = chosen.map(p => {
+                        const matches = available.filter(d => d.product_id === p.id && d.state === "ready");
+                        if (matches.length !== 1) throw Error("Select the exact PDFs in Policy library. Each card needs one ready document.");
+                        return matches[0].id;
+                      });
+                      if (docs.length && !confirm("Replace the current PDF selection with these public samples?")) return;
+                      setDocs(keys);
+                      requestDraft(false);
+                      suggest((keys.length === 2 ? "Compare" : "Explain") + " the coverage limits and exclusions for " + chosen.map(p => p.name).join(" and ") + ". Cite the policy sections.");
+                    })}
                   >
                     {chosen.length === 2
                       ? "Compare policies"
