@@ -1,4 +1,3 @@
-from app.infra.telemetry import observed
 import re
 from typing import Literal
 
@@ -8,6 +7,7 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from app.agents.schemas import RouteResult
 from app.core.config import settings
 from app.core.logging import get_logger
+from app.infra.telemetry import observed
 
 logger = get_logger(__name__)
 

@@ -1,15 +1,15 @@
-from app.infra.guard import unsafe
-from app.infra.telemetry import observed
-
 """Bounded plan: one research barrier, up to three peers, one finalizer."""
 
-import asyncio
 import json
 from typing import Literal
 
 from langchain_core.messages import AIMessage, HumanMessage
 from langgraph.graph import END
 from pydantic import BaseModel, Field
+
+from app.infra.guard import unsafe
+from app.infra.retry import read_retry
+from app.infra.telemetry import observed
 
 from .context import user_window
 from .schemas import WorkflowState
@@ -19,22 +19,12 @@ class Plan(BaseModel):
     tasks: list[Literal["comparison", "claim", "recommendation"]] = Field(max_length=3)
 
 
+@read_retry(52)
 async def structured(model, schema, instruction, payload):
     runnable = model.with_structured_output(schema).with_config(tags=["nostream"])
-    for attempt in range(2):
-        try:
-            return await asyncio.wait_for(
-                runnable.ainvoke(
-                    [
-                        ("system", instruction),
-                        ("human", json.dumps(payload, default=str)),
-                    ]
-                ),
-                25,
-            )
-        except TimeoutError, ConnectionError:
-            if attempt:
-                raise
+    return await runnable.ainvoke(
+        [("system", instruction), ("human", json.dumps(payload, default=str))]
+    )
 
 
 def supervisor(model):
@@ -213,7 +203,7 @@ async def check_versions(state, user):
 def render(state):
     lines = []
     if state["degraded"]:
-        lines.append("Reranker unavailable. Review all quoted passages.")
+        lines.append("Retrieval degraded. Review all quoted passages.")
     for name in state["tasks"]:
         result = state["reports"][name]
         refs = " ".join(f"[{i + 1}]" for i in result["sources"])

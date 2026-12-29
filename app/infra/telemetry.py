@@ -9,6 +9,7 @@ from uuid import uuid4
 from langchain_core.callbacks import BaseCallbackHandler
 from langsmith import Client, tracing_context
 from pydantic import SecretStr
+
 from app.core.config import EnvSettings
 
 

@@ -1,10 +1,11 @@
-from app.infra.telemetry import observed
 import asyncio
 import sys
 from pathlib import Path
 
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
+
+from app.infra.telemetry import observed
 
 SERVER = Path(__file__).resolve().parents[2] / "mcp_servers" / "insurance_provider.py"
 ALLOWED = {
@@ -13,7 +14,7 @@ ALLOWED = {
 }
 
 
-@observed('provider')
+@observed("provider")
 async def provider(role, tool):
     if tool not in ALLOWED.get(role, set()):
         raise PermissionError(tool)

@@ -1,5 +1,3 @@
-from app.infra.guard import unsafe
-from app.infra.telemetry import observed
 import asyncio
 import json
 import re
@@ -13,6 +11,9 @@ from pydantic import BaseModel, Field
 
 from app.core.config import EnvSettings
 from app.infra.database import AsyncSessionFactory
+from app.infra.guard import unsafe
+from app.infra.retry import read_retry, transient
+from app.infra.telemetry import observed
 
 from .service import authorize, row
 
@@ -34,6 +35,7 @@ class Queries(BaseModel):
 
 
 @observed("plan")
+@read_retry(14)
 async def plan(model, q):
     result = await model.with_structured_output(Queries).ainvoke(
         [
@@ -74,6 +76,7 @@ def fuse(groups, build):
 
 @observed("candidates")
 async def candidates(state, queries, build, threshold):
+    @read_retry(14)
     async def search(query):
         return await state.library_store.asimilarity_search(
             query=query,
@@ -200,11 +203,23 @@ def verify(v, sources, answer, degraded):
     )
 
 
+@read_retry(48)
+async def extract_findings(model, messages):
+    return await model.with_structured_output(Findings).ainvoke(messages)
+
+
 @observed("analyze")
 async def analyze(state, q, u):
     selected = await versions(q.document_ids, u)
     cfg = Retrieval()
-    queries = await plan(state.library_model, q)
+    rewrite_failed = False
+    try:
+        queries = await plan(state.library_model, q)
+    except Exception as exc:
+        if not transient(exc):
+            raise
+        queries = [q.question]
+        rewrite_failed = True
 
     async def extract(v):
         sources, degraded = await evidence(
@@ -214,9 +229,11 @@ async def analyze(state, q, u):
             cfg.evidence_bytes // len(selected),
             cfg.evidence_min_score,
         )
+        degraded = degraded or rewrite_failed
         if not sources:
             return verify(v, [], Findings(findings=[]), degraded)
-        answer = await state.library_model.with_structured_output(Findings).ainvoke(
+        answer = await extract_findings(
+            state.library_model,
             [
                 (
                     "system",
@@ -228,7 +245,7 @@ async def analyze(state, q, u):
                         dict(question=queries[0], excerpts=[s["text"] for s in sources])
                     ),
                 ),
-            ]
+            ],
         )
         return verify(v, sources, answer, degraded)
 

@@ -1,5 +1,3 @@
-from app.infra.telemetry import TraceMiddleware
-from app.modules.documents.router import router as library_router
 import logging
 from contextlib import AsyncExitStack, asynccontextmanager
 
@@ -13,9 +11,11 @@ from app.core.config import settings
 from app.core.exceptions import ApplicationError
 from app.core.logging import configure_logging, get_logger
 from app.infra.security import Security
+from app.infra.telemetry import TraceMiddleware
 from app.modules.auth import router as auth_router
 from app.modules.chat.router import router as chat_router
 from app.modules.chat_thread.router import router as chat_thread_router
+from app.modules.documents.router import router as library_router
 from app.modules.product.router import router as product_router
 
 # 日志配置
@@ -87,7 +87,7 @@ async def lifespan(app: FastAPI):
             settings.llm.chat_model,
             api_key=settings.llm.api_key,
             timeout=45,
-            max_retries=1,
+            max_retries=0,
         )
 
         stack.push_async_callback(reranker.close)
@@ -137,6 +137,7 @@ for router in (
 
 
 app.add_middleware(TraceMiddleware)
+
 
 @app.exception_handler(RedisError)
 async def unavailable(request: Request, exc: RedisError):
