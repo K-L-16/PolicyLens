@@ -1,99 +1,85 @@
-# PolicyLens · Canadian Insurance Assistant
+# PolicyLens
 
-English FastAPI backend for exploring Canadian sample policy wording. This is a development build. Claim submission and live transfers are placeholders. Chat requires a signed bearer token. Bind to localhost only and use public samples, never personal information. Extracted text may be sent to external model providers.
+**Compare insurance policies, inspect the supporting clauses, and review a claim draft before saving it.**
 
-## Local setup
+[![Checks](https://github.com/K-L-16/PolicyLens/actions/workflows/ci.yml/badge.svg)](https://github.com/K-L-16/PolicyLens/actions/workflows/ci.yml)
+[![Evaluation](https://github.com/K-L-16/PolicyLens/actions/workflows/evaluation.yml/badge.svg)](https://github.com/K-L-16/PolicyLens/actions/workflows/evaluation.yml)
 
-Use Python 3.14 and uv. Copy .env.example to .env and replace example credentials and model IDs. Use an isolated development PostgreSQL database with the original products, users, chat_threads and parent_chunks tables already provisioned. No migrations are included. Start Milvus with English BM25 support. Use a new collection when changing embedding dimensions or parser. Do not mix in the old Chinese catalogue.
+[Example](#a-policy-comparison) · [Architecture](#how-a-question-moves-through-the-system) · [Evaluation](#what-the-benchmark-measures) · [Development guide](docs/development.md)
 
-For a smaller text-only installation, use the commands below in a fresh directory containing this source. It skips the optional OCR stack and uses the locked runtime versions.
+PolicyLens is an applied AI project built around Canadian insurance documents. A FastAPI backend combines hybrid search, bounded LangGraph workflows and human review. The engineering question is simple. **Can a reader trace a comparison back to both policies, even when one policy is missing evidence?**
 
-    uv venv --python 3.14
-    uv pip install -r requirements-text.txt
+## A policy comparison
 
-Activate the environment (.venv/Scripts/Activate.ps1 in PowerShell). Set PDF_PARSER=pypdf for text PDFs. Page labels refer to physical PDF pages. Review tables manually. Scans and pages without text require review. For Docling use a full uv sync --frozen and PDF_PARSER=docling. That parser uses headings instead of page labels.
+> Which plan covers orthodontics, and what does each policy actually say?
 
-## Sample catalogue
+Illustrative reading of two fictional fixtures, with links to the source clauses.
 
-Review these incomplete Sun Life samples and save both under data/kb with their original filenames. These are examples, never evidence of a particular customer's coverage.
+| Plan | Finding | Source |
+| --- | --- | --- |
+| Oak | Orthodontics is excluded. | [Oak §8](evaluations/documents/Oak.md#L10) |
+| Willow | Orthodontics is covered at 35%. | [Willow §8](evaluations/documents/Willow.md#L10) |
 
-- [Standard](https://www.sunlife.ca/content/dam/sunlife/regional/canada/documents/cxo/142002-142003-phi-standard-en-sample.pdf)
-- [Standard with Semi-private Hospital and Dental](https://www.sunlife.ca/content/dam/sunlife/regional/canada/documents/cxo/142002-142003-phi-standard-sp-hospital-en-sample.pdf)
+If a comparison cites only Oak, the system withholds the ranking and flags incomplete evidence. If a generated summary changes 35% to 50%, the numeric check rejects that finding. These checks cannot prove that every statement follows from its source.
 
-Run from the repository root with the virtual environment activated.
+## How a question moves through the system
 
-    python -m unittest discover -s tests
-    python -m scripts.seed_canada
-    python -m scripts.ingest_rag
-    python -m app.main
+```mermaid
+flowchart TD
+    API["FastAPI · identity and document scope"] --> R["Intent router"]
+    R -->|Definition or one named product| A["Insurance advisor"]
+    R -->|Selected PDFs or complex task| S["Supervisor"]
+    A -->|Named policy| K["Versioned retrieval"]
+    S -->|Selected documents| K
+    K -->|Advisor| X["Page references"]
+    K -->|Shared evidence| W["Specialists selected by the plan"]
+    S -->|No documents| W
+    W --> C["Comparison"]
+    W --> D["Claim preparation"]
+    W --> P["Product recommendation"]
+    C --> F["Merge reports and recheck versions"]
+    D --> F
+    P --> F
+    F -->|Requested draft with sources| H["Pause for approval"]
+    H -->|Approve| DB[("PostgreSQL draft")]
+    H -->|Discard| E["End"]
+    F -->|Answer only| E
+```
 
-Seeding inserts missing products by filename. Ingestion rebuilds every active product and replaces prior vectors before committing parent rows. Use a disposable catalogue. Cross-store atomic replacement is pending. Open http://127.0.0.1:8001/docs and create a thread before chatting. Try "Compare the two medical samples for dental exclusions. Cite each source and explain any missing evidence."
+The diagram focuses on policy analysis. A simple clause lookup can skip specialist execution. General definitions need no retrieval. When a product name is ambiguous, the advisor asks for an explicit PDF selection.
 
-## Verification boundary
+| Engineering decision | Where to inspect it |
+| --- | --- |
+| One retrieval path for public products and private uploads. Check access before search, scope Milvus queries to a versioned build, fuse dense and BM25 results, rerank and validate quotations. | [Document search](app/modules/documents/search.py) · [Ingestion](app/modules/documents/service.py) |
+| Share one evidence set across parallel workers. A typed plan bounds the fan-out and a reducer merges reports by task. | [Supervisor](app/agents/supervisor.py) · [State](app/agents/schemas.py) |
+| Check explicit amounts, percentages and durations against cited passages. Require every selected policy to be represented in comparisons. | [Evidence checks](app/agents/evidence.py) |
+| Pause a draft with a LangGraph checkpoint. Serialize chat, approval and deletion per thread with Redis. Verify ownership and document versions before persisting a unique action ID. | [Approval](app/agents/approval.py) · [Recovery tests](tests/test_workflow.py) |
+| Bound retries for read operations and export optional metadata-only LangSmith traces. | [Retry policy](app/infra/retry.py) · [Tracing](app/infra/telemetry.py) |
 
-Offline tests use doubles and an in-memory LangGraph checkpointer. Integration tests use PostgreSQL and Redis with a simulated agent. Live model, Milvus and Docling integration remain unverified. Evidence references are generated by the model and are not independently verified. The original frontend is outside this repository.
+## What the benchmark measures
 
-## Web client
+Reproduce the offline retrieval table from the repository root with Python 3.14 and SQLite FTS5. No API key or running service is required.
 
-Keep the FastAPI server running on 127.0.0.1:8001. In a second terminal with Node 22 or 24:
+```bash
+python -m evaluations.benchmark
+```
 
-    cd frontend
-    npm ci
-    npm run dev
+**Recall@3** on eight synthetic plans with 96 clauses. The table shows only the two diagnostic splits.
 
-Open http://localhost:5173. Vite proxies /api to FastAPI. Override VITE_BACKEND_HOST and VITE_BACKEND_PORT in frontend/.env.local if needed. The frontend Dockerfile builds a static Nginx image with BACKEND_HOST and BACKEND_PORT settings. Do not expose this demo publicly. Register and sign in. Reloading clears the in-memory tokens. The catalogue and chat require the backend. Select two sample cards to draft a comparison, then review and send. Open Policy library to analyze uploaded PDFs. Purchases and live claims are unavailable.
+| Retrieval strategy | 19 questions on held-out plans | 10 newly worded questions |
+| --- | ---: | ---: |
+| Shared keyword count | 73.68% | 80.00% |
+| SQLite BM25 | 73.68% | 70.00% |
+| BM25 with fixed expansions and previous question | 100.00% | 70.00% |
 
-The web client adapts the supplied React tutorial's Markdown renderer, Vite proxy and Nginx configuration. Check redistribution rights before publishing.
+All 19 questions reuse development wording. The expansion rules helped on those templates and gave no gain on the smaller paraphrase probe. The two sets differ in difficulty. These results describe lexical baselines only. Live Milvus retrieval, reranker uplift and model accuracy remain unmeasured.
 
-## Identity and local infrastructure
+[Full results](evaluations/reports/retrieval.md) · [Methodology](evaluations/README.md) · [Agent scenarios](evaluations/datasets/agents.jsonl) · [Quality tests](tests/test_quality.py)
 
-Use a fresh database. Set JWT_SECRET to a random value generated locally with python -c "import secrets; print(secrets.token_hex(32))". Fill DB_PASSWORD and MINIO_ROOT_PASSWORD separately. Keep .env private. Configure an available OpenRouter embedding ID before indexing.
+GitHub Actions checks the benchmark snapshot, workflow contracts, PostgreSQL and Redis integration and the React client build. Agent tests supply fixed classifier decisions to exercise routing and tool permissions. Optional metered experiments run separately.
 
-    docker compose --env-file .env -f deploy/docker-compose.yml up -d postgres redis
+## Scope and limitations
 
-Omit the last two service names to include Milvus, etcd, MinIO and Attu. Ports bind to loopback. If using an existing VM, keep its database and Milvus addresses in .env and run only missing services. The initialization SQL runs on first volume creation. Existing tutorial databases with chat_threads need the 03-roles.sql change after backup. Do not reuse a singular chat_thread database without migrating its rows. The remaining commerce tables are schema only. No sample credentials or customer records are seeded.
-
-Register at POST /api/v1/auth/register with username, email and password. Login takes username and password. Use Authorization Bearer for /api/v1/users/me and all conversation operations. Passwords use Argon2. Access JWTs expire in 15 minutes. POST /api/v1/auth/refresh accepts refresh_token and rotates the seven-day token atomically. Logout removes the session and blacklists the current token. Redis loss invalidates sessions. Web tokens live only in memory.
-
-The server reads roles from PostgreSQL. A database operator can assign admin to a trusted test account. Only admins may DELETE /api/v1/products/cache. Even admins cannot read another account's chats. The public catalogue cache expires after five minutes. Invalidation increments its generation. Chat uses a per-user fixed window starting at first use, default 10 requests per minute. Auth registration and login share 20 attempts per minute per client IP. Reverse proxies may share this bucket. A 429 includes Retry-After in seconds.
-
-For integration tests use only disposable databases, set POLICYLENS_INTEGRATION=1 and configure DB_* and REDIS_URL as in the CI workflow. Tests insert users and invalidate catalogue entries. The default test command skips external services.
-
-## Policy library
-
-For an existing Phase 3 database, apply deploy/postgres/init/04-documents.sql once with psql. A new Compose database runs all four files. Install the updated requirements and restart the backend. This feature needs a separate Milvus collection named after MILVUS_COLLECTION with the suffix _documents. No existing collection is overwritten.
-
-1. Sign in and expand **Policy library**. Upload a synthetic text PDF (12 MiB, 1–150 nonempty pages). The library reads physical pages with pypdf regardless of the legacy catalogue parser. OCR and password-protected documents are unsupported.
-2. Admins can create or edit public products, then select **Publish** as the destination. All signed-in users can read public documents. Only the owner can access private documents, even when another user is an admin.
-3. Select one to four ready documents, ask a question and inspect each side-by-side finding. Click a PDF page to open that specific version in a browser PDF viewer. Only the last question is used for follow-ups. Standalone library results are separate from saved chat history. Sending a chat message with selected documents uses the workflow below.
-4. Choose **New version** to replace a document. Reindex creates a fresh build. A digest match reuses a ready version within the same account or public product. Metadata is reserved under PostgreSQL advisory locks. Only a completed build becomes searchable in a transaction. Failed and archived files can consume space until the whole document is deleted. Retry an interrupted upload after 15 minutes. Storage deletion across systems is not transactional.
-
-POST /api/v1/library/analyze accepts document_ids, question and optional previous_question. The server authorizes every document before model calls. Each active build has its own server-generated filter, hybrid dense/BM25 retrieval, reciprocal rank fusion and reranking. EVIDENCE_BYTES caps UTF-8 excerpt bytes across documents, excluding prompt overhead. EVIDENCE_MIN_SCORE is an uncalibrated Cohere cutoff. On transient reranker failure the service labels results as degraded and requires lexical overlap. Exact quoted text must occur on the assigned page. This check does not establish that the summary follows from the quote. Verify the original.
-
-Storage defaults to data/policies outside Git. For MinIO create a private bucket, set DOCUMENT_STORAGE=minio, MINIO_ENDPOINT, MINIO_BUCKET, MINIO_ACCESS_KEY, MINIO_SECRET_KEY and MINIO_SECURE. Keep a stable backend for already uploaded files. Use TLS outside local development. Do not upload personal data. Embedding, reranking and answer providers may receive policy text. Files are processed synchronously within the request. Use only trusted sample PDFs.
-
-Library integration tests use real PostgreSQL, Redis, PDF parsing and local storage with deterministic doubles for Milvus and external AI providers. MinIO, live model quality and OCR are not covered.
-
-## Supervised policy chat
-
-For an existing Phase 4 database, apply `deploy/postgres/init/05-drafts.sql` once. Refresh the Python dependencies and rebuild the web client. The local MCP server runs as a Python subprocess over stdio.
-
-1. Select up to four ready PDFs in the library. The selection also applies to the next chat message. Try “Compare the exclusions and list what I need for a claim.” Reopening a conversation clears the selection.
-2. For a draft, select **Prepare a local claim draft for review** before sending. A draft requires cited evidence. Review it in the current thread or reopen the thread later. Save or discard before continuing. Saving only writes to PostgreSQL. No claim is submitted.
-3. Chat history and checkpoints may retain excerpts after a source document changes. Use synthetic inputs. The provider checklist, status, quote and eligibility tools are simulations. They receive no policy text. Configured AI services may receive questions and excerpts.
-
-The router handles simple turns. The supervisor selects a bounded task list, then one research step gathers authorized evidence. Comparison, claim and recommendation workers can run in parallel. Their reports merge by task name before a single final response. The planner receives recent user questions and an extractive digest of older goals. This limits model input without deleting the transcript.
-
-The chat API accepts `document_ids` and `draft_requested`. An SSE `approval` event includes the draft body and action ID. Recover pending reviews with `GET /api/v1/chat/{thread_id}/approval`. Send `thread_id`, `action_id` and a boolean `approved` to `POST /api/v1/chat/resume`. List saved drafts via `GET /api/v1/chat/{thread_id}/drafts`. A Redis lock serializes chat and review per thread. PostgreSQL enforces unique action IDs.
-
-Workflow tests use a deterministic model and retrieval fixtures. They check parallel result merging, cancellation, replay rejection, checkpoint recovery with a rebuilt graph and local MCP discovery. They do not measure live model quality.
-
-## Evaluation and reliability
-
-[Benchmark and methodology](evaluations/README.md) · [Measured results](evaluations/reports/retrieval.md) · [CI runs](https://github.com/K-L-16/PolicyLens/actions/workflows/evaluation.yml)
-
-100 synthetic cases cover policy questions, social routing and document instruction screening. On **19 answerable held-out questions**, SQLite BM25 scored **0.7368 Recall@3**. Adding fixed vocabulary expansions and the previous question scored **1.0000**. Plans share templates and the expansions match this vocabulary. This small regression benchmark cannot establish production accuracy or the performance of Milvus, DeepSeek or Cohere.
-
-For optional LangSmith metadata traces set `POLICYLENS_TRACING=true`, `LANGSMITH_API_KEY` and `LANGSMITH_PROJECT`. Keep automatic tracing off. HTTP responses include an X-Request-ID. The exporter records linked operation timings, generic failures, status codes and available chat token counts. It omits document contents, prompts, exception details and user IDs. Token counts depend on provider metadata. Costs are not inferred.
-
-Read-only calls have bounded retries with jitter. Long Retry-After responses skip an immediate retry. A transient rewrite failure uses the original question. Degraded retrieval still requires verified quotations. The document screen blocks selected instruction patterns and can miss paraphrases or reject legitimate text. Backend authorization and per-role tool restrictions remain mandatory.
+- This is a development project using synthetic examples. Model providers may receive document excerpts. Use non-sensitive samples only.
+- The local MCP server implements real stdio tool calls with simulated provider responses. Approval saves a local draft. No claim is filed and no live insurance quote is issued.
+- The UI adapts a tutorial client. The [development guide](docs/development.md) covers setup, legacy catalogue import, configuration and operational limitations.
