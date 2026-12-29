@@ -1,3 +1,4 @@
+from app.infra.telemetry import TraceMiddleware
 from app.modules.documents.router import router as library_router
 import logging
 from contextlib import AsyncExitStack, asynccontextmanager
@@ -134,6 +135,8 @@ for router in (
 ):
     app.include_router(router)
 
+
+app.add_middleware(TraceMiddleware)
 
 @app.exception_handler(RedisError)
 async def unavailable(request: Request, exc: RedisError):

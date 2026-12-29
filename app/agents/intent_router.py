@@ -1,3 +1,4 @@
+from app.infra.telemetry import observed
 import re
 from typing import Literal
 
@@ -36,6 +37,7 @@ class IntentRouter:
             RouteResult
         ).with_config(tags=["nostream"])
 
+    @observed('route')
     async def route(
         self,
         query: str,

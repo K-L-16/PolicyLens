@@ -1,3 +1,4 @@
+from app.infra.telemetry import observed
 import cohere
 import httpx
 from langchain_core.documents import Document
@@ -20,6 +21,7 @@ class CohereReranker:
     async def rerank(self, query, documents, top_n):
         return [d for d, _ in await self.scored(query, documents, top_n)]
 
+    @observed('scored')
     async def scored(
         self,
         query: str,

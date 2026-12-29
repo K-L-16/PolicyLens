@@ -1,3 +1,4 @@
+from app.infra.telemetry import observed
 import asyncio
 import json
 import re
@@ -31,6 +32,7 @@ class Queries(BaseModel):
     variants: list[str] = Field(max_length=2)
 
 
+@observed('plan')
 async def plan(model, q):
     result = await model.with_structured_output(Queries).ainvoke(
         [
@@ -69,6 +71,7 @@ def fuse(groups, build):
     return [docs[k] for k in sorted(scores, key=scores.get, reverse=True)[:20]]
 
 
+@observed('candidates')
 async def candidates(state, queries, build, threshold):
     async def search(query):
         return await state.library_store.asimilarity_search(
@@ -191,6 +194,7 @@ def verify(v, sources, answer, degraded):
     )
 
 
+@observed('analyze')
 async def analyze(state, q, u):
     selected = await versions(q.document_ids, u)
     cfg = Retrieval()

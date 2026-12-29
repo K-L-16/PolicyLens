@@ -1,3 +1,4 @@
+from app.infra.telemetry import observed
 """Bounded plan: one research barrier, up to three peers, one finalizer."""
 
 import asyncio
@@ -35,6 +36,7 @@ async def structured(model, schema, instruction, payload):
 
 
 def supervisor(model):
+    @observed('schedule')
     async def schedule(state: WorkflowState):
         q = state["messages"][-1].text
         docs = state.get("document_ids", [])
@@ -89,6 +91,7 @@ class ReportOutput(BaseModel):
     sources: list[int] = Field(max_length=8)
 
 
+@observed('research')
 async def research(state: WorkflowState, runtime: Runtime):
     ids = [UUID(i) for i in state["document_ids"]]
     if not ids:
@@ -146,6 +149,7 @@ OBJECTIVES = {
 
 
 def worker(model, name):
+    @observed(name)
     async def run(state: WorkflowState):
         evidence = state["evidence"]
         payload = dict(
@@ -222,6 +226,7 @@ def render(state):
     return "\n\n".join(lines) or "Select a policy and ask a more specific question."
 
 
+@observed('finalize')
 async def finalize(state: WorkflowState, runtime: Runtime):
     await check_versions(state, runtime.context["user"])
     return {"messages": [AIMessage(render(state))]}

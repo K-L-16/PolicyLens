@@ -1,3 +1,4 @@
+from app.infra.telemetry import observed
 import asyncio
 import sys
 from pathlib import Path
@@ -12,6 +13,7 @@ ALLOWED = {
 }
 
 
+@observed('provider')
 async def provider(role, tool):
     if tool not in ALLOWED.get(role, set()):
         raise PermissionError(tool)

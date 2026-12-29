@@ -1,3 +1,4 @@
+from app.infra.telemetry import Usage
 import asyncio
 
 from fastapi import HTTPException
@@ -13,7 +14,11 @@ from app.modules.chat_thread.repository import ChatThreadRepository
 
 
 def config(key):
-    return {"configurable": {"thread_id": str(key)}, "recursion_limit": 24}
+    return {
+        "configurable": {"thread_id": str(key)},
+        "recursion_limit": 24,
+        "callbacks": [Usage()],
+    }
 
 
 def pending(snapshot):
