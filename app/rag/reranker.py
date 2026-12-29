@@ -17,12 +17,15 @@ class CohereReranker:
 
         self._model = settings.rag.reranker_model
 
-    async def rerank(
+    async def rerank(self, query, documents, top_n):
+        return [d for d, _ in await self.scored(query, documents, top_n)]
+
+    async def scored(
         self,
         query: str,
         documents: list[Document],
         top_n: int,
-    ) -> list[Document]:
+    ) -> list[tuple[Document, float]]:
 
         if not documents or top_n <= 0:
             return []
@@ -34,7 +37,10 @@ class CohereReranker:
             top_n=min(top_n, len(documents)),
         )
 
-        return [documents[result.index] for result in response.results]
+        return [
+            (documents[result.index], result.relevance_score)
+            for result in response.results
+        ]
 
     async def close(self) -> None:
         await self._http_client.aclose()
