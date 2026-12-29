@@ -37,7 +37,7 @@ class IntentRouter:
             RouteResult
         ).with_config(tags=["nostream"])
 
-    @observed('route')
+    @observed("route")
     async def route(
         self,
         query: str,
@@ -59,12 +59,12 @@ class IntentRouter:
                 ]
             )
 
-            logger.info(f"Routed intent: {result.intent}，reason: {result.reason}")
+            logger.info(f"Routed intent: {result.intent}")
 
             return result
 
         except Exception:
-            logger.exception("Routing failed, using fallback")
+            logger.warning("Routing failed, using fallback")
 
             return RouteResult(
                 intent="fallback",
