@@ -162,6 +162,27 @@ def worker(model, name):
                 out.sources or name == "recommendation"
             ):
                 result = out.model_dump()
+        if name in {"claim", "recommendation"}:
+            from .provider import provider
+
+            question = payload["question"].lower()
+            if name == "claim":
+                tool = "sample_status" if "status" in question else "claim_checklist"
+            else:
+                tool = "sample_eligibility" if "eligib" in question else "sample_quote"
+            try:
+                info = await provider(name, tool)
+                details = (
+                    ", ".join(info.get("items", []))
+                    or info.get("criteria")
+                    or info.get("status")
+                    or f"CAD {info['monthly_cad']}/month"
+                )
+                result["text"] += (
+                    f"\n\n**Simulated provider example only** · {tool.replace('_', ' ')} · {details}"
+                )
+            except ExceptionGroup, TimeoutError, RuntimeError, ValueError, OSError:
+                result["text"] += "\n\nSimulated provider unavailable."
         return {"reports": {name: result}}
 
     return run
