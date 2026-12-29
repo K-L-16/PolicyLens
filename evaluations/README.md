@@ -26,3 +26,9 @@ Use GitHub Actions → Policy evaluation → Run workflow on main. The default i
 - **providers** uses EMBEDDING_API_KEY for OpenRouter and RERANKER_API_KEY for Cohere, plus EMBEDDING_MODEL and RERANKER_MODEL. Compare exact cosine, lexical search, reciprocal rank fusion and reranking the first twelve fused candidates. Mean query times exclude index construction. This isolates providers without a Milvus deployment.
 
 No live scores are bundled. Before reporting any, inspect individual failures, check for judge bias and record the model names, date and commit.
+
+## Generalization and agent checks
+
+The 19 answerable document-holdout questions all reuse development wording. A separate [10-question paraphrase probe](datasets/paraphrases.jsonl) changes the wording on Oak and Willow. The same lexical expansion rules achieve 0.70 Recall@3 here. This small diagnostic shares policies and benefit types with the original test. CI snapshots these rows without imposing the template score floor on them.
+
+[Eight agent cases](datasets/agents.jsonl) exercise real graph routing with fixed classifier decisions or explicit selections. [Contract tests](../tests/test_quality.py) also check planner deduplication, tool scope, incomplete comparisons, changed quantities, advisor ambiguity and failed draft writes. They measure control flow, not natural-language classifier accuracy.

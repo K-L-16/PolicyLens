@@ -1,0 +1,8 @@
+{"question":"Tell me a joke.","intent":"chitchat","node":"chitchat"}
+{"question":"How does a deductible work?","intent":"insurance_advisor","node":"insurance_advisor"}
+{"question":"I want to speak to a representative.","intent":"human_handoff","node":"human_handoff"}
+{"question":"That other thing?","intent":"fallback","node":"fallback"}
+{"question":"Recommend a health plan.","intent":"supervisor","node":"supervisor"}
+{"question":"Track my claim status.","intent":"claim","node":"supervisor"}
+{"question":"What is covered?","selected":1,"node":"supervisor"}
+{"question":"Compare both policies and prepare a claim.","selected":2,"draft":true,"node":"supervisor"}

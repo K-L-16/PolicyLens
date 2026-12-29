@@ -1,0 +1,10 @@
+{"documents":["Oak"],"question":"Is there a yearly cap on dental reimbursements?","gold":["Oak:1"]}
+{"documents":["Willow"],"question":"When can I start using benefits for major dental work?","gold":["Willow:7"]}
+{"documents":["Oak"],"question":"Which receipts do I need when I file a claim?","gold":["Oak:10"]}
+{"documents":["Willow"],"question":"Do I have to add my dependants separately?","gold":["Willow:12"]}
+{"documents":["Oak","Willow"],"question":"How do the plans treat orthodontics?","gold":["Oak:8","Willow:8"]}
+{"documents":["Oak"],"question":"How many days after treatment can I send my claim?","gold":["Oak:5"]}
+{"documents":["Willow"],"question":"What share of the cost of crowns is reimbursed?","gold":["Willow:3"]}
+{"documents":["Oak"],"question":"What is my out-of-pocket threshold before benefits begin?","gold":["Oak:4"]}
+{"documents":["Oak","Willow"],"question":"Compare how much I can spend on physiotherapy each year.","gold":["Oak:11","Willow:11"]}
+{"documents":["Willow"],"question":"What is the benefit for glasses or contact lenses?","gold":["Willow:6"]}

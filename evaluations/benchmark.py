@@ -51,7 +51,7 @@ class Index:
     def rank(self, row, method):
         query = row["question"]
         if method == "expanded":
-            query = row["previous"] + " " + query
+            query = row.get("previous", "") + " " + query
             for word, extra in [
                 ("filling", "fillings"),
                 ("deadline", "submit days"),
@@ -85,8 +85,13 @@ def compare():
     idx = Index(corpus())
     results = []
     try:
-        for split in ("dev", "test"):
-            samples = [r for r in rows("policies") if r["gold"] and r["split"] == split]
+        for split in ("dev", "test", "paraphrases"):
+            if split == "paraphrases":
+                samples = rows(split)
+            else:
+                samples = [
+                    r for r in rows("policies") if r["gold"] and r["split"] == split
+                ]
             for method in ["overlap", "bm25", "expanded"]:
                 scores = [metrics(r["gold"], idx.rank(r, method)) for r in samples]
                 results.append((split, len(samples), method, *map(mean, zip(*scores))))

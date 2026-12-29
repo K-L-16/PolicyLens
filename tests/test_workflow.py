@@ -23,7 +23,7 @@ class Model:
             if schema is Plan:
                 return Plan(tasks=["claim", "comparison", "claim"])
             if schema is ReportOutput:
-                return ReportOutput(text="Sample finding", sources=[0])
+                return ReportOutput(text="Sample finding", sources=[0, 1])
             raise AssertionError(schema)
 
         return SimpleNamespace(with_config=lambda **kw: SimpleNamespace(ainvoke=invoke))

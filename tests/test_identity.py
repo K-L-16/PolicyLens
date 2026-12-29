@@ -37,6 +37,7 @@ class Tokens(unittest.TestCase):
 class Agent:
     async def aget_state(self, config):
         from types import SimpleNamespace
+
         return SimpleNamespace(tasks=())
 
     checkpointer = AsyncMock()
@@ -157,6 +158,8 @@ class Identity(unittest.IsolatedAsyncioTestCase):
             "id"
         ]
         self.assertEqual((await c.post("chat", headers=b, json=data)).status_code, 200)
+        async with app.state.redis.lock("graph:" + key, timeout=10):
+            self.assertEqual((await c.delete(path, headers=a)).status_code, 409)
         self.assertEqual((await c.delete(path, headers=a)).status_code, 204)
 
     async def test_catalogue_roles(self):
