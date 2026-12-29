@@ -1,15 +1,18 @@
 from contextlib import asynccontextmanager
 from typing import Annotated
 from uuid import UUID
-from fastapi import APIRouter, Depends, Request, HTTPException
+
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.sse import EventSourceResponse
-from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
+
 from app.infra.security import cache, limit
 from app.modules.auth import current_id
-from app.modules.documents.search import versions
 from app.modules.chat.schema import ChatRequest, Decision
-from ...infra.database import get_session, AsyncSessionFactory
+from app.modules.documents.search import versions
+
+from ...infra.database import AsyncSessionFactory, get_session
 from .service import ChatService
 
 router = APIRouter(prefix="/api/v1/chat", tags=["Chat"])
@@ -65,11 +68,8 @@ async def locked(
     service: ChatService = Depends(get_chat_service),
 ):
     async with exclusive(http_request, request.thread_id):
-        if hasattr(service.agent, "aget_state"):
-            if await service.review(request.thread_id):
-                raise HTTPException(409, "Review the pending draft first")
-        else:
-            service.context = None
+        if await service.review(request.thread_id):
+            raise HTTPException(409, "Review the pending draft first")
         yield service
 
 

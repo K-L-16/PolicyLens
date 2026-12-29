@@ -96,16 +96,20 @@ export async function api<T>(
   const response = await request(path, method, body);
   return response.status === 204 ? undefined : response.json();
 }
+export type Approval = { action_id: string; body: string };
 export async function chat(
   thread_id: string,
   message: string,
   signal: AbortSignal,
   append: (s: string) => void,
+  document_ids: string[],
+  draft_requested: boolean,
+  review: (a: Approval) => void,
 ) {
   const response = await request(
     "/chat",
     "POST",
-    { thread_id, message },
+    { thread_id, message, document_ids, draft_requested },
     signal,
   );
   if (
@@ -135,6 +139,11 @@ export async function chat(
           .filter((l) => l.startsWith("data:"))
           .map((l) => l.slice(5).trimStart())
           .join("\n");
+        if (event === "approval") {
+          review(JSON.parse(data));
+          received = true;
+        }
+        if (event === "error") throw Error(JSON.parse(data));
         if (event === "message" && data) {
           const text = JSON.parse(data);
           if (typeof text === "string" && text) {

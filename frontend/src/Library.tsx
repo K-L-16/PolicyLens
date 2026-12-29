@@ -18,9 +18,11 @@ type Result = {
 };
 
 export function Library({
+  onSelection,
   policies,
   reload,
 }: {
+  onSelection: (ids: string[]) => void;
   policies: Policy[];
   reload: () => void;
 }) {
@@ -33,6 +35,7 @@ export function Library({
     [question, write] = useState(""),
     [previous, remember] = useState(""),
     [results, report] = useState<Result[]>([]);
+  useEffect(() => onSelection(selected), [onSelection, selected]);
   const [edit, setEdit] = useState("");
   async function list() {
     const [me, mine, common] = await Promise.all([

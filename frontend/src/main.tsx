@@ -2,6 +2,7 @@ import { Library } from "./Library";
 import { useEffect, useState, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import {
+  Approval,
   signIn,
   clearSession,
   api,
@@ -50,7 +51,27 @@ function App({ name }: { name: string }) {
   useEffect(() => {
     end.current?.scrollIntoView({ block: "nearest" });
   }, [messages]);
+  const [docs, setDocs] = useState<string[]>([]),
+    [approval, review] = useState<Approval | null>(null),
+    [prepare, requestDraft] = useState(false),
+    [epoch, change] = useState(0);
+  function decide(approved: boolean) {
+    if (!approval) return;
+    run(async () => {
+      const result = await api<{ message: string }>("/chat/resume", "POST", {
+        thread_id: id,
+        action_id: approval.action_id,
+        approved,
+      });
+      review(null);
+      show([...messages, { role: "assistant", content: result.message }]);
+    });
+  }
   function reset() {
+    review(null);
+    requestDraft(false);
+    change((x) => x + 1);
+    setDocs([]);
     select("");
     show([]);
     write("");
@@ -62,6 +83,9 @@ function App({ name }: { name: string }) {
       const data = await api<{ messages: Message[] }>(
         base + "/" + key + "/messages",
       );
+      const item = await api<Approval | null>("/chat/" + key + "/approval");
+      reset();
+      review(item);
       select(key);
       show(data.messages);
       write("");
@@ -92,7 +116,7 @@ function App({ name }: { name: string }) {
   }
   function send() {
     const q = draft.trim();
-    if (!q) return;
+    if (!q || approval) return;
     run(async () => {
       let key = id;
       if (!key) {
@@ -108,10 +132,19 @@ function App({ name }: { name: string }) {
       setPending(controller);
       let answer = "";
       try {
-        await chat(key, q, controller.signal, (text) => {
-          answer += text;
-          show([...start, { role: "assistant", content: answer }]);
-        });
+        await chat(
+          key,
+          q,
+          controller.signal,
+          (text) => {
+            answer += text;
+            show([...start, { role: "assistant", content: answer }]);
+          },
+          docs,
+          prepare && docs.length > 0,
+          review,
+        );
+        requestDraft(false);
       } catch (e) {
         if (controller.signal.aborted)
           warn("Stopped. The response may be incomplete.");
@@ -181,7 +214,12 @@ function App({ name }: { name: string }) {
         </header>
         <article>
           <div className="inner">
-            <Library policies={policies} reload={load} />
+            <Library
+              key={epoch}
+              onSelection={setDocs}
+              policies={policies}
+              reload={load}
+            />
             {!messages.length && (
               <>
                 <small>CANADA / SAMPLE POLICIES</small>
@@ -264,6 +302,32 @@ function App({ name }: { name: string }) {
               </button>
             </div>
           )}
+          {approval ? (
+            <section aria-label="Review draft">
+              <strong>Review local claim draft</strong>
+              <p style={{ whiteSpace: "pre-wrap" }}>{approval.body}</p>
+              <p>Nothing will be sent to an insurer.</p>
+              <button disabled={busy} onClick={() => decide(true)}>
+                Save draft
+              </button>{" "}
+              <button disabled={busy} onClick={() => decide(false)}>
+                Discard
+              </button>
+            </section>
+          ) : (
+            docs.length > 0 && (
+              <label>
+                {docs.length} selected for chat ·{" "}
+                <input
+                  type="checkbox"
+                  checked={prepare}
+                  disabled={busy}
+                  onChange={(e) => requestDraft(e.target.checked)}
+                />{" "}
+                Prepare a local claim draft for review
+              </label>
+            )
+          )}
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -275,7 +339,7 @@ function App({ name }: { name: string }) {
               ref={input}
               placeholder="Ask about a policy…"
               value={draft}
-              disabled={busy}
+              disabled={busy || !!approval}
               onChange={(e) => write(e.target.value)}
               onKeyDown={(e) => {
                 if (
@@ -297,7 +361,10 @@ function App({ name }: { name: string }) {
                 Stop
               </button>
             ) : (
-              <button className="primary" disabled={busy || !draft.trim()}>
+              <button
+                className="primary"
+                disabled={busy || !!approval || !draft.trim()}
+              >
                 Send ↑
               </button>
             )}

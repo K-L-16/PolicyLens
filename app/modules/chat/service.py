@@ -1,10 +1,12 @@
 import asyncio
+
 from fastapi import HTTPException
 from fastapi.sse import ServerSentEvent
-from langchain_core.messages import HumanMessage, AIMessage
+from langchain_core.messages import AIMessage, HumanMessage
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.types import Command
 from sqlalchemy.ext.asyncio import AsyncSession
+
 from app.modules.chat.schema import ChatRequest
 from app.modules.chat_thread.exceptions import ChatThreadNotFound
 from app.modules.chat_thread.repository import ChatThreadRepository
@@ -34,9 +36,19 @@ class ChatService:
 
     async def resume(self, decision):
         key = decision.thread_id
-        item = await self.review(key)
+        snapshot = await self.agent.aget_state(config(key))
+        item = pending(snapshot)
         if not item or item["action_id"] != str(decision.action_id):
             raise HTTPException(409, "No matching pending approval")
+        if decision.approved:
+            from app.agents.supervisor import check_versions
+
+            try:
+                await check_versions(snapshot.values, self.context["user"])
+            except ValueError as exc:
+                raise HTTPException(
+                    409, "Document changed. Discard this draft and start again."
+                ) from exc
         async with asyncio.timeout(30):
             result = await self.agent.ainvoke(
                 Command(resume=decision.model_dump(mode="json")),
@@ -80,6 +92,9 @@ class ChatService:
                     if item:
                         yield ServerSentEvent(data=item, event="approval")
         except Exception:
+            import logging
+
+            logging.getLogger(__name__).warning("Chat workflow failed")
             yield ServerSentEvent(
                 data="Workflow interrupted. Reload the conversation before retrying.",
                 event="error",

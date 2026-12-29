@@ -272,3 +272,15 @@ th {
   padding: 6px;
   margin: 4px;
 }
+
+section[aria-label="Review draft"] {
+  max-height: 38dvh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  padding: 14px 20px;
+  gap: 6px;
+  background: #eff5f2;
+}
+section[aria-label="Review draft"] p {
+  margin: 0;
+}

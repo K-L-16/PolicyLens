@@ -65,7 +65,7 @@ For an existing Phase 3 database, apply deploy/postgres/init/04-documents.sql on
 
 1. Sign in and expand **Policy library**. Upload a synthetic text PDF (12 MiB, 1–150 nonempty pages). The library reads physical pages with pypdf regardless of the legacy catalogue parser. OCR and password-protected documents are unsupported.
 2. Admins can create or edit public products, then select **Publish** as the destination. All signed-in users can read public documents. Only the owner can access private documents, even when another user is an admin.
-3. Select one to four ready documents, ask a question and inspect each side-by-side finding. Click a PDF page to open that specific version in a browser PDF viewer. Only the last question is used for follow-ups. Library results are separate from saved chat history. The original product chat still uses its own offline catalogue.
+3. Select one to four ready documents, ask a question and inspect each side-by-side finding. Click a PDF page to open that specific version in a browser PDF viewer. Only the last question is used for follow-ups. Standalone library results are separate from saved chat history. Sending a chat message with selected documents uses the workflow below.
 4. Choose **New version** to replace a document. Reindex creates a fresh build. A digest match reuses a ready version within the same account or public product. Metadata is reserved under PostgreSQL advisory locks. Only a completed build becomes searchable in a transaction. Failed and archived files can consume space until the whole document is deleted. Retry an interrupted upload after 15 minutes. Storage deletion across systems is not transactional.
 
 POST /api/v1/library/analyze accepts document_ids, question and optional previous_question. The server authorizes every document before model calls. Each active build has its own server-generated filter, hybrid dense/BM25 retrieval, reciprocal rank fusion and reranking. EVIDENCE_BYTES caps UTF-8 excerpt bytes across documents, excluding prompt overhead. EVIDENCE_MIN_SCORE is an uncalibrated Cohere cutoff. On transient reranker failure the service labels results as degraded and requires lexical overlap. Exact quoted text must occur on the assigned page. This check does not establish that the summary follows from the quote. Verify the original.
@@ -73,3 +73,17 @@ POST /api/v1/library/analyze accepts document_ids, question and optional previou
 Storage defaults to data/policies outside Git. For MinIO create a private bucket, set DOCUMENT_STORAGE=minio, MINIO_ENDPOINT, MINIO_BUCKET, MINIO_ACCESS_KEY, MINIO_SECRET_KEY and MINIO_SECURE. Keep a stable backend for already uploaded files. Use TLS outside local development. Do not upload personal data. Embedding, reranking and answer providers may receive policy text. Files are processed synchronously within the request. Use only trusted sample PDFs.
 
 Library integration tests use real PostgreSQL, Redis, PDF parsing and local storage with deterministic doubles for Milvus and external AI providers. MinIO, live model quality and OCR are not covered.
+
+## Supervised policy chat
+
+For an existing Phase 4 database, apply `deploy/postgres/init/05-drafts.sql` once. Refresh the Python dependencies and rebuild the web client. The local MCP server runs as a Python subprocess over stdio.
+
+1. Select up to four ready PDFs in the library. The selection also applies to the next chat message. Try “Compare the exclusions and list what I need for a claim.” Reopening a conversation clears the selection.
+2. For a draft, select **Prepare a local claim draft for review** before sending. A draft requires cited evidence. Review it in the current thread or reopen the thread later. Save or discard before continuing. Saving only writes to PostgreSQL. No claim is submitted.
+3. Chat history and checkpoints may retain excerpts after a source document changes. Use synthetic inputs. The provider checklist, status, quote and eligibility tools are simulations. They receive no policy text. Configured AI services may receive questions and excerpts.
+
+The router handles simple turns. The supervisor selects a bounded task list, then one research step gathers authorized evidence. Comparison, claim and recommendation workers can run in parallel. Their reports merge by task name before a single final response. The planner receives recent user questions and an extractive digest of older goals. This limits model input without deleting the transcript.
+
+The chat API accepts `document_ids` and `draft_requested`. An SSE `approval` event includes the draft body and action ID. Recover pending reviews with `GET /api/v1/chat/{thread_id}/approval`. Send `thread_id`, `action_id` and a boolean `approved` to `POST /api/v1/chat/resume`. List saved drafts via `GET /api/v1/chat/{thread_id}/drafts`. A Redis lock serializes chat and review per thread. PostgreSQL enforces unique action IDs.
+
+Workflow tests use a deterministic model and retrieval fixtures. They check parallel result merging, cancellation, replay rejection, checkpoint recovery with a rebuilt graph and local MCP discovery. They do not measure live model quality.

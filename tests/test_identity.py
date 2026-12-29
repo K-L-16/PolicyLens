@@ -35,6 +35,10 @@ class Tokens(unittest.TestCase):
 
 
 class Agent:
+    async def aget_state(self, config):
+        from types import SimpleNamespace
+        return SimpleNamespace(tasks=())
+
     checkpointer = AsyncMock()
 
     async def astream(self, *args, **kw):
