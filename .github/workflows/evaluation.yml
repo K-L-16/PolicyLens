@@ -5,9 +5,9 @@ on:
   workflow_dispatch:
     inputs:
       experiment:
-        description: Optional metered run on synthetic data
+        description: "offline (no API), cohere (trial quota), providers (OpenRouter + Cohere), generation (DeepSeek)"
         type: choice
-        options: [offline, generation, providers]
+        options: [offline, cohere, generation, providers]
         default: offline
 permissions:
   contents: read
@@ -28,10 +28,14 @@ jobs:
           diff -u evaluations/reports/retrieval.md retrieval.md
           git diff --exit-code -- evaluations/documents evaluations/datasets
           python -m pip install -r requirements-text.txt
+          python -m unittest discover -s tests -p test_providers.py -v
           python -m unittest discover -s tests -p test_quality.py -v
   live:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.experiment != 'offline'
     needs: benchmark
+    concurrency:
+      group: policy-evaluation-live
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -48,6 +52,12 @@ jobs:
         run: |
           : "${CHAT_MODEL:?Set CHAT_MODEL}" "${DEEPSEEK_API_KEY:?Set DEEPSEEK_API_KEY}"
           python -m evaluations.live > live.json
+      - name: Evaluate retrieval using only Cohere
+        if: inputs.experiment == 'cohere'
+        env:
+          RERANKER_MODEL: ${{ vars.RERANKER_MODEL }}
+          RERANKER_API_KEY: ${{ secrets.RERANKER_API_KEY }}
+        run: python -m evaluations.providers --cohere > live.json
       - if: inputs.experiment == 'providers'
         env:
           EMBEDDING_MODEL: ${{ vars.EMBEDDING_MODEL }}
