@@ -18,7 +18,7 @@ from app.agents.intent_router import match_social_intent
 from app.modules.documents.search import Finding, Findings, verify, analyze
 from evaluations.benchmark import rows, metrics, corpus, compare
 from evaluations.generation import score, faithfulness
-from evaluations.live import Answer, Judgment, evaluate
+from evaluations.live import Answer, Judgment, create, evaluate, request_json
 
 
 class Quality(unittest.IsolatedAsyncioTestCase):
@@ -87,8 +87,8 @@ class Quality(unittest.IsolatedAsyncioTestCase):
     async def test_live_contract(self):
         def model(result):
             return SimpleNamespace(
-                with_structured_output=lambda schema: SimpleNamespace(
-                    ainvoke=AsyncMock(return_value=result)
+                ainvoke=AsyncMock(
+                    return_value=SimpleNamespace(content=result.model_dump_json())
                 )
             )
 
@@ -100,6 +100,48 @@ class Quality(unittest.IsolatedAsyncioTestCase):
         )
         self.assertEqual(result["summary"]["citation_recall"]["n"], 19)
         self.assertEqual(result["summary"]["faithfulness"]["n"], 0)
+
+    async def test_live_json_recovers_on_both_stages(self):
+        for result in (
+            Answer(text="Unknown", citations=[], abstain=True),
+            Judgment(claims=[], correct=True, relevant=True, rationale="fixture"),
+        ):
+            invoke = AsyncMock(
+                side_effect=[None, SimpleNamespace(content=result.model_dump_json())]
+            )
+            parsed = await request_json(
+                SimpleNamespace(ainvoke=invoke), type(result), "case", "Check.", {}
+            )
+            self.assertEqual(parsed, result)
+            self.assertEqual(invoke.await_count, 2)
+            self.assertEqual(
+                invoke.await_args.kwargs["response_format"], {"type": "json_object"}
+            )
+            self.assertIn("JSON", invoke.await_args.args[0][0][1])
+
+    async def test_live_bad_output_is_bounded_and_redacted(self):
+        for content in ("", "secret-text", '{"text":"missing fields"}'):
+            invoke = AsyncMock(return_value=SimpleNamespace(content=content))
+            with self.assertRaisesRegex(
+                RuntimeError, "case-1 Judgment failed twice"
+            ) as exc:
+                await request_json(
+                    SimpleNamespace(ainvoke=invoke), Judgment, "case-1", "Check.", {}
+                )
+            self.assertNotIn("secret-text", str(exc.exception))
+            self.assertEqual(invoke.await_count, 2)
+
+    def test_live_key_normalization(self):
+        with (
+            patch.dict(os.environ, {"DEEPSEEK_API_KEY": " dummy-key\r\n"}),
+            patch("evaluations.live.init_chat_model") as init,
+        ):
+            create("deepseek:deepseek-flash")
+            self.assertEqual(init.call_args.kwargs["api_key"], "dummy-key")
+            os.environ["DEEPSEEK_API_KEY"] = "bad\nkey"
+            with self.assertRaisesRegex(ValueError, "formatting"):
+                create("deepseek:deepseek-flash")
+            init.assert_called_once()
 
     async def test_retry(self):
         async def run():
