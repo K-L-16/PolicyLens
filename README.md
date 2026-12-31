@@ -72,9 +72,11 @@ python -m evaluations.benchmark
 | SQLite BM25 | 73.68% | 70.00% |
 | BM25 with fixed expansions and previous question | 100.00% | 70.00% |
 
-All 19 questions reuse development wording. The expansion rules helped on those templates and gave no gain on the smaller paraphrase probe. The two sets differ in difficulty. These results describe lexical baselines only. Live Milvus retrieval, reranker uplift and model accuracy remain unmeasured.
+All 19 questions reuse development wording. The expansion rules helped on those templates and gave no gain on the smaller paraphrase probe. The two sets differ in difficulty.
 
-[Full results](evaluations/reports/retrieval.md) · [Methodology](evaluations/README.md) · [Agent scenarios](evaluations/datasets/agents.jsonl) · [Quality tests](tests/test_quality.py)
+**Does BM25 still add value after reranking?** A [five-way retrieval experiment](evaluations/README.md#paired-retrieval-experiment) compares dense and hybrid candidates with the same reranker and a fixed budget of 20 passages. In its separate [offline lexical check](evaluations/reports/ablation.md), English stemming and query stop-word filtering increased the number of cases with all required evidence in the first five results from **87 to 111 out of 120**. The cases use synthetic plan templates. This measures the BM25 change alone. The five-way comparison requires a separate model run.
+
+[Original results](evaluations/reports/retrieval.md) · [Methodology](evaluations/README.md) · [Agent scenarios](evaluations/datasets/agents.jsonl) · [Quality tests](tests/test_quality.py)
 
 GitHub Actions checks the benchmark snapshot, workflow contracts, PostgreSQL and Redis integration and the React client build. Agent tests supply fixed classifier decisions to exercise routing and tool permissions. Optional metered experiments run separately.
 

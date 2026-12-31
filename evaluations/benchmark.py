@@ -1,8 +1,12 @@
 """Standard-library lexical baselines. Stable section IDs, scoped per policy."""
 
-import json, math, re, sqlite3
+import json
+import math
+import re
+import sqlite3
 from collections import Counter
 from statistics import mean
+
 from .build import ROOT
 
 
@@ -41,10 +45,23 @@ def terms(text):
     return re.findall("[a-z0-9]+", text.lower())
 
 
+STOP_WORDS = frozenset(
+    terms(
+        "a an the and or to for how who what can do does my we is are in of with by "
+        "at i it on if under will did this which from be as me each have has about "
+        "much when there should would within during they that after before"
+    )
+)
+
+
 class Index:
-    def __init__(self, docs):
+    def __init__(self, docs, *, english=False):
         self.db = sqlite3.connect(":memory:")
-        self.db.execute("create virtual table docs using fts5(id UNINDEXED,body)")
+        self.english = english
+        tokenizer = "porter unicode61" if english else "unicode61"
+        self.db.execute(
+            f"create virtual table docs using fts5(id UNINDEXED,body,tokenize='{tokenizer}')"
+        )
         self.db.executemany("insert into docs values(?,?)", docs.items())
         self.docs = docs
 
@@ -70,6 +87,8 @@ class Index:
             return [k for k, n in scores.most_common() if n]
         if not tokens:
             return []
+        if self.english:
+            tokens = tokens - STOP_WORDS or tokens
         match = " OR ".join('"' + t + '"' for t in sorted(tokens))
         return [
             k

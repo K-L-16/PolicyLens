@@ -120,9 +120,9 @@ class RetrievalAPI:
             vectors.extend(part)
         return vectors
 
-    def rerank(self, model, question, candidates, docs):
-        pool = candidates[:12]
-        count = min(3, len(pool))
+    def rerank(self, model, question, candidates, docs, *, depth=12, top_n=3):
+        pool = candidates[:depth]
+        count = min(top_n, len(pool))
         result = self._post(
             "rerank",
             {

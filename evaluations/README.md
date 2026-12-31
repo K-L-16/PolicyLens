@@ -1,5 +1,40 @@
 # PolicyLens evaluation
 
+## Paired retrieval experiment
+
+Does adding BM25 change the evidence a reader receives once a reranker is already in place?
+
+| Condition | Candidate selection | Final ranking |
+| --- | --- | --- |
+| `bm25` | English BM25 | BM25 |
+| `dense` | Exact cosine similarity | Cosine similarity |
+| `rrf` | Dense and BM25 | Equal-weight reciprocal rank fusion |
+| `dense_rerank` | Dense | Cohere reranker |
+| `rrf_rerank` | Dense and BM25, fused | Same Cohere reranker |
+
+The main comparison pairs the last two rows by question. Check NDCG@5 wins, ties and losses alongside Complete@5, the fraction of cases that retrieve **every** required clause. For example, a comparison must recover both the orthodontics benefit and the other plan's exclusion. MRR alone can give full credit for finding only the first clause.
+
+The [generator](benefits.py) builds 32 fictional schedules with 40 clauses each. Eight plans supply 40 development cases and 24 separate plans supply 120 test cases. Each split covers paraphrases, follow-ups, two-clause questions, policy identifiers and comparisons. Plan IDs and wording differ between splits, while clause templates and topics recur. The test repeats question patterns across plans. Scores describe these fixtures, with no estimate of real user accuracy.
+
+All methods receive the same question with the previous turn prepended when present. They search 40, 80 or 160 eligible passages. English BM25 uses SQLite FTS5 Porter stemming and drops common query words. Each retriever contributes up to 20 candidates. RRF adds 1/(60 + rank) per appearance. Both reranking paths receive 20 candidates in canonical ID order, with only passage text sent. Identical sets share a request. The [runner](ablation.py) records the actual candidate IDs, candidate recall, top ten per method, metrics by question type and provider usage. Inspect the number of different pools before interpreting any reranking delta.
+
+### Offline reproduction
+
+With the project dependencies installed, run `python -m evaluations.ablation`. This reproduces the [lexical report](reports/ablation.md) with no model requests. Both rows use identical scopes and queries. It measures the combined effect of stemming and stop-word filtering. CI checks the five-way wiring with a mock transport. Those mock rankings have no quality interpretation.
+
+### Optional model comparison
+
+In **Actions → Policy evaluation → Run workflow**, select `ablation-dev` for development or `ablation-test` for the frozen comparison. Both use only `RERANKER_API_KEY` with Cohere `embed-english-v3.0` and `RERANKER_MODEL` (default `rerank-v3.5`). Local equivalents use `python -m evaluations.ablation --cohere --split dev` or `--split test`. Keep the test set out of tuning decisions. The same model versions and candidate budget should be used on both splits.
+
+| Split | Embedding batches | Rerank requests before retries |
+| --- | ---: | ---: |
+| Development | 5 | 40–80 |
+| Test | 12 | 120–240 |
+
+Each manual run consumes provider quota and may incur charges. The two paths use separate candidate pools and one reranker. This isolates retrieval on synthetic text. Production Milvus, query rewriting, generation and agent routing are outside this experiment.
+
+## Original regression suite
+
 [Measured retrieval report](reports/retrieval.md) · [Questions](datasets/policies.jsonl) · [Source plans](documents) · [Checks](../tests/test_quality.py)
 
 Run from the repository root with Python 3.14. The benchmark uses only SQLite FTS5 and the standard library. Install requirements-text.txt for the full test suite.

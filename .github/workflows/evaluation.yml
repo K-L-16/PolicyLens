@@ -5,9 +5,9 @@ on:
   workflow_dispatch:
     inputs:
       experiment:
-        description: "offline (no API), cohere (trial quota), providers (OpenRouter + Cohere), generation (DeepSeek)"
+        description: "Only offline is unmetered. Ablation uses Cohere (dev up to 80 or test up to 240 reranks before retries)."
         type: choice
-        options: [offline, cohere, generation, providers]
+        options: [offline, cohere, generation, providers, ablation-dev, ablation-test]
         default: offline
 permissions:
   contents: read
@@ -28,6 +28,10 @@ jobs:
           diff -u evaluations/reports/retrieval.md retrieval.md
           git diff --exit-code -- evaluations/documents evaluations/datasets
           python -m pip install -r requirements-text.txt
+          python -m evaluations.ablation > ablation.md
+          diff -u evaluations/reports/ablation.md ablation.md
+          cat ablation.md >> "$GITHUB_STEP_SUMMARY"
+          python -m unittest discover -s tests -p test_ablation.py -v
           python -m unittest discover -s tests -p test_providers.py -v
           python -m unittest discover -s tests -p test_quality.py -v
   live:
@@ -37,7 +41,7 @@ jobs:
       group: policy-evaluation-live
       cancel-in-progress: false
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: ${{ inputs.experiment == 'ablation-test' && 45 || 20 }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -58,6 +62,13 @@ jobs:
           RERANKER_MODEL: ${{ vars.RERANKER_MODEL }}
           RERANKER_API_KEY: ${{ secrets.RERANKER_API_KEY }}
         run: python -m evaluations.providers --cohere > live.json
+      - name: Compare dense and hybrid retrieval with and without reranking
+        if: inputs.experiment == 'ablation-dev' || inputs.experiment == 'ablation-test'
+        env:
+          RERANKER_MODEL: ${{ vars.RERANKER_MODEL }}
+          RERANKER_API_KEY: ${{ secrets.RERANKER_API_KEY }}
+          SPLIT: ${{ inputs.experiment == 'ablation-dev' && 'dev' || 'test' }}
+        run: python -m evaluations.ablation --cohere --split "$SPLIT" > live.json
       - if: inputs.experiment == 'providers'
         env:
           EMBEDDING_MODEL: ${{ vars.EMBEDDING_MODEL }}
